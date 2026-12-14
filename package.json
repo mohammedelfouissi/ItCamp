@@ -1,0 +1,43 @@
+{
+  "name": "itcamp",
+  "private": true,
+  "description": "ItCamp — Learn. Build. Master.",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=24.11.0",
+    "pnpm": ">=9"
+  },
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "pnpm --filter @itcamp/database generate",
+    "db:migrate": "pnpm --filter @itcamp/database migrate:deploy",
+    "db:migrate:dev": "pnpm --filter @itcamp/database migrate:dev",
+    "db:seed": "pnpm --filter @itcamp/database seed"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.14",
+    "typescript": "6.0.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/engines",
+      "prisma",
+      "@nestjs/core",
+      "esbuild",
+      "sharp",
+      "unrs-resolver",
+      "@swc/core"
+    ],
+    "overrides": {
+      "effect@<3.22.1": "^3.22.1"
+    }
+  }
+}

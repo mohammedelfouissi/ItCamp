@@ -1,0 +1,127 @@
+# ItCamp — Modèle de menaces (STRIDE)
+
+Version 0.1 — 2026-12-14. Revue obligatoire à la fin de chaque phase et à chaque nouvelle surface d'attaque.
+
+## 1. Actifs critiques
+
+| Actif | Sensibilité | Justification |
+|-------|-------------|---------------|
+| Identifiants (hash de mots de passe, secrets TOTP, codes de récupération) | Critique | Compromission de comptes |
+| Sessions actives | Critique | Usurpation |
+| Comptes admin / super_admin | Critique | Contrôle total de la plateforme |
+| Données personnelles (email, profil, progression, notes) | Haute | Vie privée, RGPD / loi 09-08 |
+| Contenus non publiés et payants futurs | Moyenne | Propriété intellectuelle des formateurs |
+| Réponses correctes des quiz | Moyenne | Intégrité des évaluations et certificats |
+| Certificats | Moyenne | Réputation, fraude |
+| Journaux d'audit | Haute | Non-répudiation |
+| Clés API (Gemini, S3, SMTP) | Critique | Coûts, accès aux données |
+| Index vectoriel | Moyenne | Peut contenir des extraits de contenus restreints |
+
+## 2. Acteurs de menace
+
+| Acteur | Capacité | Motivation |
+|--------|----------|------------|
+| Visiteur anonyme malveillant | Faible à moyenne, automatisation | Abus, spam, scraping, credential stuffing |
+| Apprenant malveillant | Compte valide | Triche aux quiz, accès aux contenus d'autrui, élévation |
+| Formateur malveillant ou compromis | Upload, contenus riches | XSS stockée, fichiers malveillants, prompt injection indirecte |
+| Administrateur compromis | Élevée | Exfiltration massive |
+| Attaquant de la chaîne logicielle | Dépendance npm/PyPI/image Docker compromise | Exécution de code |
+| Bot volumétrique | Élevée | Déni de service |
+
+## 3. Frontières de confiance et DFD
+
+```mermaid
+flowchart LR
+  subgraph Internet[Zone Internet — non fiable]
+    U[Utilisateur / Navigateur]
+  end
+  subgraph DMZ[Zone DMZ]
+    N[Nginx TLS / WAF]
+  end
+  subgraph App[Zone applicative]
+    W[web Next.js]
+    A[api NestJS]
+    K[worker]
+    I[ai-service]
+  end
+  subgraph Data[Zone données — non exposée]
+    P[(PostgreSQL)]
+    R[(Redis)]
+    S[(Stockage objet)]
+  end
+  subgraph Ext[Tiers]
+    L[LLM provider]
+    E[SMTP]
+  end
+  U -- TB1 HTTPS --> N
+  N -- TB2 --> W
+  N -- TB2 --> A
+  A -- TB3 --> P
+  A -- TB3 --> R
+  A -- TB3 --> S
+  U -- TB1 URL présignée --> S
+  A -- TB4 --> I
+  I -- TB5 HTTPS --> L
+  K -- TB5 --> E
+  K -- TB3 --> S
+```
+
+- **TB1** Internet ↔ proxy : toutes les entrées sont non fiables.
+- **TB2** proxy ↔ applications : headers du proxy fiables uniquement depuis l'IP du proxy.
+- **TB3** applications ↔ données : réseau Docker interne, comptes à moindre privilège.
+- **TB4** API ↔ service IA : authentification par secret partagé interne, timeout, quota.
+- **TB5** sortie vers tiers : egress limité, secrets jamais journalisés.
+
+## 4. Points d'entrée
+
+`/api/v1/*` (REST), pages Next.js (SSR), URLs présignées S3, webhooks (futurs), contenus uploadés, contenus riches
+des formateurs, requêtes à l'assistant IA, documents indexés (injection indirecte), variables d'environnement et
+images Docker (chaîne logicielle).
+
+## 5. Analyse STRIDE
+
+Probabilité (P) et impact (I) notés 1–3 ; risque = P × I (1–9).
+
+| ID | STRIDE | Menace | P | I | R | Contre-mesures | Phase |
+|----|--------|--------|---|---|---|----------------|-------|
+| T01 | S | Credential stuffing / password spraying | 3 | 3 | 9 | Rate limiting IP+compte, Argon2id, MFA, mots de passe compromis refusés, alertes | 2 |
+| T02 | S | Vol de session (XSS, réseau) | 2 | 3 | 6 | Cookie HttpOnly Secure `__Host-`, CSP, HSTS, rotation | 2 |
+| T03 | S | Fixation de session | 1 | 3 | 3 | Rotation à la connexion | 2 |
+| T04 | T | XSS stockée via contenu de formateur | 2 | 3 | 6 | Blocs JSON typés, pas de HTML brut, DOMPurify, CSP à nonce | 3 |
+| T05 | T | Falsification de scores de quiz | 3 | 2 | 6 | Score serveur, réponses jamais envoyées avant la fin, tentatives signées côté serveur | 6 |
+| T06 | T | Mass assignment (ex. `role` dans le profil) | 2 | 3 | 6 | `whitelist` + `forbidNonWhitelisted`, DTO explicites | 1–2 |
+| T07 | T | Altération des journaux d'audit | 1 | 3 | 3 | Ajout seul, chaînage de hash, privilèges SQL | 2 |
+| T08 | R | Contestation d'une action admin | 2 | 2 | 4 | Audit avec acteur, IP, corrélation | 2 |
+| T09 | I | IDOR/BOLA sur notes, soumissions, progression | 3 | 3 | 9 | Contrôle objet dans les services, tests horizontaux | 2+ |
+| T10 | I | Énumération de comptes | 3 | 1 | 3 | Réponses uniformes, timing constant | 2 |
+| T11 | I | Fuite de fichiers privés | 2 | 3 | 6 | Bucket privé, URLs signées courtes après contrôle | 4 |
+| T12 | I | Fuite via IA (contexte non autorisé) | 2 | 3 | 6 | Filtrage permissions avant retrieval, métadonnées ACL par chunk | 7 |
+| T13 | I | Secrets dans logs / erreurs / bundle front | 2 | 3 | 6 | Redaction Pino, RFC 9457 sans stack, seules variables `NEXT_PUBLIC_*` exposées | 1 |
+| T14 | D | Saturation login / recherche / IA | 3 | 2 | 6 | Throttler, pagination bornée, timeouts, quotas IA | 2–7 |
+| T15 | D | Zip bomb / vidéo géante | 2 | 2 | 4 | Limites de taille, ratio de décompression, quotas worker | 4 |
+| T16 | D | DDoS volumétrique | 2 | 3 | 6 | CDN/WAF en production (hors application) | 8 |
+| T17 | E | Élévation verticale (learner → admin) | 2 | 3 | 6 | Guard global deny-by-default, permissions serveur, tests | 2 |
+| T18 | E | Upload exécutable / RCE via FFmpeg | 1 | 3 | 3 | Worker isolé non-root, FFmpeg à jour, formats limités, pas de réseau sortant | 4 |
+| T19 | E | SSRF via URL externe | 2 | 3 | 6 | Liste blanche, blocage IP privées, pas de fetch arbitraire | 4 |
+| T20 | E | Prompt injection indirecte menant à une action | 2 | 2 | 4 | LLM sans outils privilégiés, sortie non exécutée | 7 |
+| T21 | T/E | Dépendance compromise | 2 | 3 | 6 | Lockfile figé, SCA, Trivy, SBOM, Dependabot, revue | 1 |
+| T22 | I | Exposition de PostgreSQL/Redis | 1 | 3 | 3 | Ports non publiés hors dev, réseau interne, mots de passe | 1 |
+| T23 | T | CSRF sur actions mutantes | 2 | 2 | 4 | SameSite, vérification Origin, token double-submit | 2 |
+| T24 | I | Cache deception / poisoning | 1 | 2 | 2 | `Cache-Control: private, no-store` sur réponses authentifiées, clé de cache maîtrisée | 2 |
+
+## 6. Registre des risques
+
+| Risque | Score | Statut | Propriétaire | Risque résiduel attendu |
+|--------|-------|--------|--------------|-------------------------|
+| T01 credential stuffing | 9 | Ouvert — Phase 2 | Sécurité | Faible avec MFA |
+| T09 IDOR/BOLA | 9 | Ouvert — Phase 2+ | Backend | Faible si tests systématiques |
+| T13 fuite de secrets | 6 | **Mitigé partiellement (Phase 1)** : redaction des logs et erreurs sans stack | DevSecOps | Faible |
+| T21 chaîne logicielle | 6 | **Mitigé partiellement (Phase 1)** : lockfile, CI avec audit et Gitleaks | DevSecOps | Moyen (risque intrinsèque) |
+| T22 exposition DB | 3 | **Mitigé (Phase 1)** : ports liés à 127.0.0.1 en dev | DevOps | Faible |
+| T16 DDoS | 6 | Accepté au niveau applicatif, à traiter par l'infra | Infra | Dépend du fournisseur |
+| Autres | — | Ouverts, planifiés par phase | — | — |
+
+## 7. Hypothèses de sécurité
+
+- Le poste de développement et le compte GitHub sont protégés par leur propriétaire (MFA GitHub recommandé).
+- Les tests actifs (ZAP, k6 stress) ne sont exécutés que sur l'environnement local ou un staging explicitement autorisé.

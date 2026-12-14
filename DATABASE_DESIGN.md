@@ -1,0 +1,163 @@
+# ItCamp — Conception de la base de données
+
+Version 0.1 — 2026-12-14. SGBD : **PostgreSQL 17** (+ extensions `pgcrypto`, `citext`, `pg_trgm`, `vector`).
+ORM : Prisma 7.10 (schéma : `database/prisma/schema.prisma`). Migrations versionnées dans `database/prisma/migrations`.
+
+## 1. Conventions
+
+- Tables et colonnes en `snake_case` (mapping Prisma `@@map` / `@map`), modèles Prisma en `PascalCase`.
+- Clés primaires `uuid` générées par la base (`gen_random_uuid()`), sauf tables d'association (clé composite).
+- `created_at`, `updated_at` (`timestamptz`) sur toutes les tables métier.
+- Suppression logique (`deleted_at`) uniquement là où l'historique est requis (users, courses, lessons) ; sinon suppression physique avec stratégie `ON DELETE` explicite.
+- Concurrence optimiste : colonne `version int` sur les entités éditées (courses, lessons, content_blocks).
+- Pagination par curseur (`(created_at, id)`) pour les grands ensembles.
+- JSONB réservé aux données réellement semi-structurées : `content_blocks.data`, `content_versions.snapshot`, `audit_logs.metadata`, `application_settings.value`.
+- Secrets : seuls des hash (Argon2id pour mots de passe, SHA-256 pour tokens aléatoires) ou des valeurs chiffrées (AES-256-GCM pour TOTP) sont stockés.
+
+## 2. ERD — Identité et sécurité (implémenté partiellement en Phase 1)
+
+```mermaid
+erDiagram
+  users ||--o| user_profiles : "a"
+  users ||--o{ user_roles : "possède"
+  roles ||--o{ user_roles : "attribué"
+  roles ||--o{ role_permissions : "accorde"
+  permissions ||--o{ role_permissions : "incluse"
+  users ||--o{ sessions : "ouvre"
+  users ||--o{ mfa_credentials : "configure"
+  users ||--o{ recovery_codes : "détient"
+  users ||--o{ email_verification_tokens : "reçoit"
+  users ||--o{ password_reset_tokens : "demande"
+  users ||--o{ security_events : "génère"
+  users ||--o{ audit_logs : "acteur de"
+  users {
+    uuid id PK
+    citext email UK
+    timestamptz email_verified_at
+    text password_hash
+    user_status status
+    timestamptz last_login_at
+    timestamptz deleted_at
+  }
+  sessions {
+    uuid id PK
+    uuid user_id FK
+    bytea token_hash UK
+    inet ip
+    text user_agent
+    timestamptz expires_at
+    timestamptz last_seen_at
+    timestamptz revoked_at
+  }
+  roles { uuid id PK
+    text key UK
+    boolean is_system }
+  permissions { uuid id PK
+    text key UK }
+  audit_logs {
+    bigint id PK
+    uuid actor_id FK
+    text action
+    text target_type
+    text target_id
+    jsonb metadata
+    text request_id
+    bytea prev_hash
+    bytea hash
+  }
+```
+
+`login_attempts` est tenu dans Redis (compteurs à expiration) plutôt qu'en base, pour éviter les écritures
+massives ; les échecs significatifs sont persistés dans `security_events`.
+
+## 3. ERD — Contenus pédagogiques et parcours (Phase 3)
+
+```mermaid
+erDiagram
+  domains ||--o{ domains : "sous-domaine"
+  domains ||--o{ courses : "classe"
+  domains ||--o{ learning_paths : "classe"
+  courses ||--o{ course_categories : ""
+  categories ||--o{ course_categories : ""
+  courses ||--o{ course_tags : ""
+  tags ||--o{ course_tags : ""
+  courses ||--o{ course_instructors : ""
+  users ||--o{ course_instructors : ""
+  courses ||--o{ modules : "contient"
+  modules ||--o{ lessons : "contient"
+  lessons ||--o{ content_blocks : "composée de"
+  lessons ||--o{ content_versions : "versionnée"
+  courses ||--o{ course_skills : ""
+  skills ||--o{ course_skills : ""
+  courses ||--o{ prerequisites : "requiert"
+  learning_paths ||--o{ learning_path_courses : ""
+  courses ||--o{ learning_path_courses : "réutilisé (N–N)"
+  learning_paths ||--o{ roadmap_nodes : ""
+  roadmap_nodes ||--o{ roadmap_edges : "source"
+  roadmap_nodes ||--o{ roadmap_edges : "cible"
+  courses ||--o{ publications : "historique"
+```
+
+Contraintes clés :
+- `courses.slug` UNIQUE ; `CHECK (status IN (...))` via enum ; `CHECK (estimated_minutes >= 0)`.
+- `modules (course_id, position)` et `lessons (module_id, position)` UNIQUE DEFERRABLE pour permettre le réordonnancement transactionnel.
+- `learning_path_courses (path_id, course_id)` PK composite + `position` : un cours appartient à N parcours sans duplication.
+- `roadmap_edges` : `CHECK (from_node_id <> to_node_id)` ; l'absence de cycles est vérifiée côté service (tri topologique) car non exprimable en contrainte SQL simple.
+- `content_blocks.data` JSONB validé par un schéma Zod par `type` avant écriture ; `content_versions.snapshot` conserve l'état complet d'une leçon.
+
+## 4. ERD — Médias (Phase 4)
+
+`media_assets` (fichier logique, propriétaire, type, statut, clé objet, taille, sha256) → `video_assets` (1–1) →
+`video_renditions` (1–N, hauteur ≤ hauteur source), `video_chapters`, `video_subtitles`, `video_transcripts`.
+`processing_jobs` trace les jobs BullMQ (idempotence par `job_key` UNIQUE). Aucun binaire en base.
+
+## 5. ERD — Apprentissage, évaluation, révision (Phases 5–6)
+
+```mermaid
+erDiagram
+  users ||--o{ enrollments : ""
+  courses ||--o{ enrollments : ""
+  enrollments ||--o{ lesson_progress : ""
+  lessons ||--o{ lesson_progress : ""
+  users ||--o{ notes : "privées"
+  users ||--o{ bookmarks : ""
+  quizzes ||--o{ quiz_questions : ""
+  questions ||--o{ quiz_questions : "banque"
+  questions ||--o{ question_options : ""
+  quizzes ||--o{ quiz_attempts : ""
+  users ||--o{ quiz_attempts : ""
+  quiz_attempts ||--o{ quiz_responses : ""
+  users ||--o{ flashcard_decks : ""
+  flashcard_decks ||--o{ flashcards : ""
+  flashcards ||--o{ flashcard_reviews : "historique FSRS"
+  users ||--o{ certificates : ""
+  certificates ||--o| certificate_revocations : ""
+```
+
+- `enrollments (user_id, course_id)` UNIQUE.
+- `lesson_progress (user_id, lesson_id)` UNIQUE, `CHECK (percent BETWEEN 0 AND 100)`.
+- `question_options.is_correct` n'est **jamais** sélectionné par les requêtes de passage de quiz (projection explicite).
+- `flashcards` porte l'état FSRS (`stability`, `difficulty`, `due_at`, `state`, `reps`, `lapses`) ; index `(owner_id, due_at)`.
+- `certificates.public_code` UNIQUE (identifiant non devinable, 128 bits).
+
+## 6. IA (Phase 7)
+
+`ai_documents` (source, version, `visibility`, `course_id`) → `document_chunks` (texte, position, ACL dénormalisée) →
+`embeddings` (`vector(768)` configurable, index HNSW). `ai_usage_records` pour quotas et coûts.
+
+## 7. Index prévus (extrait)
+
+| Table | Index | Requête servie |
+|-------|-------|----------------|
+| sessions | `token_hash` UNIQUE, `(user_id, revoked_at)` | lookup de session, liste des sessions |
+| audit_logs | `(actor_id, created_at DESC)`, `(target_type, target_id)` | consultation admin |
+| courses | GIN `search_vector`, GIN trigram `title` | recherche |
+| lessons | `(module_id, position)` | sommaire |
+| flashcards | `(owner_id, due_at)` | révisions dues |
+
+## 8. Sécurité de la base
+
+- Comptes : `itcamp_migrator` (propriétaire du schéma, migrations) et `itcamp_app` (DML, sans `UPDATE/DELETE` sur `audit_logs`). Script : `infrastructure/docker/postgres/init/01-roles.sql` (Phase 2 pour la séparation effective en runtime).
+- PostgreSQL non publié hors réseau Docker (port lié à `127.0.0.1` en dev uniquement).
+- `statement_timeout` applicatif (5 s) et pool limité (`connection_limit`).
+- Sauvegardes : `pg_dump` chiffré (dev) ; WAL archiving / PITR pour atteindre RPO 1 h en production (Phase 8).

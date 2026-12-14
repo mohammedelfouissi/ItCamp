@@ -1,0 +1,146 @@
+# ItCamp — environnement local. Démarrage : docker compose up --build -d
+# Tous les ports sont liés à 127.0.0.1 : rien n'est exposé sur le réseau local.
+
+name: itcamp
+
+x-hardening: &hardening
+  security_opt: ['no-new-privileges:true']
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *hardening
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB requis}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER requis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}
+    ports: ['127.0.0.1:${POSTGRES_PORT:-5432}:5432']
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    networks: [backend]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources: { limits: { cpus: '1.0', memory: 1g } }
+
+  redis:
+    <<: *hardening
+    image: redis:8-alpine
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD requis}
+      - --appendonly
+      - 'yes'
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports: ['127.0.0.1:${REDIS_PORT:-6379}:6379']
+    volumes: [redis-data:/data]
+    networks: [backend]
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources: { limits: { cpus: '0.5', memory: 384m } }
+
+  mailpit:
+    <<: *hardening
+    image: axllent/mailpit:latest
+    ports: ['127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025', '127.0.0.1:1025:1025']
+    networks: [backend]
+    cap_drop: [ALL]
+    deploy:
+      resources: { limits: { cpus: '0.25', memory: 128m } }
+
+  # Applique les migrations Prisma puis s'arrête (compte de migration, ADR-0003).
+  migrate:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api/Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [backend]
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    restart: 'no'
+
+  api:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api/Dockerfile
+      target: runtime
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      API_PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET requis}
+      API_CORS_ORIGINS: ${API_CORS_ORIGINS:-http://localhost:3000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_PRETTY: 'false'
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    ports: ['127.0.0.1:${API_PORT:-4000}:4000']
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    networks: [backend, frontend]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources: { limits: { cpus: '1.0', memory: 512m } }
+
+  web:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:4000/api/v1}
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:4000/api/v1
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    ports: ['127.0.0.1:${WEB_PORT:-3000}:3000']
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [frontend]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    deploy:
+      resources: { limits: { cpus: '1.0', memory: 512m } }
+
+networks:
+  backend:
+  frontend:
+
+volumes:
+  postgres-data:
+  redis-data:

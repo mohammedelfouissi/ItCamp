@@ -1,0 +1,9 @@
+{
+  "extends": "@itcamp/config/tsconfig/library.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "types": ["node"]
+  },
+  "include": ["src", "seeds", "generated"]
+}

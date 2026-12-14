@@ -1,0 +1,9 @@
+{
+  "extends": "@itcamp/config/tsconfig/nest.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "types": ["node"]
+  },
+  "include": ["src", "test", "vitest.config.mts", "vitest.config.e2e.mts"]
+}

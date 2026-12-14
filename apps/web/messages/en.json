@@ -1,0 +1,45 @@
+{
+  "Metadata": {
+    "title": "ItCamp — Learn. Build. Master.",
+    "description": "Professional learning platform: structured paths, hands-on practice, assessment and spaced repetition."
+  },
+  "Common": {
+    "skipToContent": "Skip to main content",
+    "brand": "ItCamp",
+    "slogan": "Learn. Build. Master.",
+    "languageSwitcher": "Language",
+    "languages": { "fr": "Français", "en": "English", "ar": "العربية" }
+  },
+  "Home": {
+    "headline": "Learn, build, master.",
+    "intro": "ItCamp brings together structured paths, multimedia content, hands-on exercises, assessments and review tools to take you from discovering a concept to demonstrated mastery.",
+    "pillarsTitle": "What the platform brings together",
+    "pillars": {
+      "paths": {
+        "title": "Paths and roadmaps",
+        "body": "Ordered steps, explicit prerequisites and visible progress."
+      },
+      "practice": {
+        "title": "Practice and assessment",
+        "body": "Exercises, projects and server-graded quizzes that measure real mastery."
+      },
+      "retention": {
+        "title": "Spaced repetition",
+        "body": "Scheduled flashcards to retain what you learned over time."
+      }
+    },
+    "buildNotice": "The platform is under construction. The catalog and accounts will be available in upcoming phases."
+  },
+  "Status": {
+    "title": "Service status",
+    "checking": "Checking…",
+    "operational": "API operational",
+    "degraded": "API unavailable",
+    "detail": "Database and cache are checked in real time by the API."
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "body": "The page you requested does not exist or has been moved.",
+    "back": "Back to home"
+  }
+}

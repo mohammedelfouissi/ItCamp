@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+database/generated
+database/prisma/migrations
+.next
+dist
+coverage
+*.md
+*.yml
+*.yaml

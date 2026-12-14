@@ -1,0 +1,45 @@
+{
+  "Metadata": {
+    "title": "ItCamp — Learn. Build. Master.",
+    "description": "Plateforme de formation professionnelle : parcours structurés, pratique, évaluation et révision espacée."
+  },
+  "Common": {
+    "skipToContent": "Aller au contenu principal",
+    "brand": "ItCamp",
+    "slogan": "Learn. Build. Master.",
+    "languageSwitcher": "Langue",
+    "languages": { "fr": "Français", "en": "English", "ar": "العربية" }
+  },
+  "Home": {
+    "headline": "Apprendre, construire, maîtriser.",
+    "intro": "ItCamp réunit des parcours structurés, des contenus multimédias, des exercices pratiques, des évaluations et des outils de révision pour passer de la découverte d'une notion à sa maîtrise démontrée.",
+    "pillarsTitle": "Ce que la plateforme réunit",
+    "pillars": {
+      "paths": {
+        "title": "Parcours et roadmaps",
+        "body": "Des étapes ordonnées, des prérequis explicites et une progression visible."
+      },
+      "practice": {
+        "title": "Pratique et évaluation",
+        "body": "Exercices, projets et quiz corrigés côté serveur pour mesurer la maîtrise réelle."
+      },
+      "retention": {
+        "title": "Révision espacée",
+        "body": "Des flashcards planifiées pour retenir durablement ce qui a été appris."
+      }
+    },
+    "buildNotice": "La plateforme est en cours de construction. Le catalogue et les comptes seront disponibles dans les prochaines phases."
+  },
+  "Status": {
+    "title": "État des services",
+    "checking": "Vérification…",
+    "operational": "API opérationnelle",
+    "degraded": "API indisponible",
+    "detail": "Base de données et cache vérifiés en temps réel par l'API."
+  },
+  "NotFound": {
+    "title": "Page introuvable",
+    "body": "La page demandée n'existe pas ou a été déplacée.",
+    "back": "Retour à l'accueil"
+  }
+}

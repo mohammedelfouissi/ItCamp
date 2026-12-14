@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+
+/* Tokens du design system (DESIGN_SYSTEM.md). Les ratios de contraste y sont documentés. */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-foreground: #ffffff;
+  --color-accent: #14b8a6;
+  --color-accent-text: #0f766e;
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-fg: #0f172a;
+  --color-muted: #475569;
+  --color-border: #e2e8f0;
+  --color-success: #16a34a;
+  --color-success-text: #15803d;
+  --color-warning: #d97706;
+  --color-warning-text: #b45309;
+  --color-error: #dc2626;
+  --color-ring: #2563eb;
+
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-primary: #3b82f6;
+    --color-primary-hover: #60a5fa;
+    --color-accent-text: #2dd4bf;
+    --color-bg: #020617;
+    --color-surface: #0f172a;
+    --color-fg: #f1f5f9;
+    --color-muted: #94a3b8;
+    --color-border: #1e293b;
+    --color-success-text: #4ade80;
+    --color-warning-text: #fbbf24;
+    --color-error: #f87171;
+    --color-ring: #60a5fa;
+  }
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

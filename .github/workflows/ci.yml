@@ -1,0 +1,140 @@
+# CI ItCamp — Phase 1 : installation reproductible, lint, typecheck, tests (unitaires + e2e sur vrais services),
+# build, analyse des dépendances, détection de secrets, SAST, construction et scan des images.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '26'
+  PNPM_VERSION: '9.15.9'
+  SCARF_ANALYTICS: 'false'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  quality:
+    name: Lint, typecheck, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: itcamp
+          POSTGRES_USER: itcamp
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U itcamp -d itcamp" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://itcamp:ci-only-password@localhost:5432/itcamp?schema=public
+      REDIS_URL: redis://localhost:6379/0
+      SESSION_SECRET: ci-only-session-secret-0123456789abcdefghijklmnop
+      API_CORS_ORIGINS: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Installation reproductible
+        run: pnpm install --frozen-lockfile
+      - name: Génération du client Prisma et build des packages
+        run: pnpm --filter @itcamp/database build
+      - name: Migrations
+        run: pnpm db:migrate
+      - name: Seeds de référence
+        run: pnpm db:seed
+      - name: Format
+        run: pnpm format:check
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Tests unitaires
+        run: pnpm test
+      - name: Tests e2e API (PostgreSQL + Redis réels)
+        run: pnpm --filter @itcamp/api test:e2e
+      - name: Build
+        run: pnpm build
+      - name: Audit des dépendances (bloquant sur critique)
+        run: pnpm audit --prod --audit-level critical
+
+  secrets:
+    name: Détection de secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --config p/typescript --config p/nodejsscan --config p/owasp-top-ten --error --metrics off
+
+  images:
+    name: Images Docker + scan Trivy + SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API
+        run: docker build -f infrastructure/docker/api/Dockerfile --target runtime -t itcamp-api:ci .
+      - name: Build web
+        run: docker build -f infrastructure/docker/web/Dockerfile -t itcamp-web:ci .
+      - name: Scan Trivy (bloquant sur CRITICAL)
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: image
+          image-ref: itcamp-api:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Scan Trivy web
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: image
+          image-ref: itcamp-web:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: SBOM CycloneDX
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: cyclonedx
+          output: sbom.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.cdx.json
