@@ -40,7 +40,7 @@ importers:
         version: 12.1.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(typescript@6.0.3)
       '@nestjs/terminus':
         specifier: ^12.2.1
-        version: 12.2.1(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(@nestjs/swagger@12.1.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(typescript@6.0.3))(@prisma/client@7.10.1(prisma@7.10.1(@types/node@22.20.8)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3))(reflect-metadata@0.2.2)(rxjs@7.8.2)
+        version: 12.2.1(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(@nestjs/swagger@12.1.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(typescript@6.0.3))(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       class-transformer:
         specifier: ^0.5.1
         version: 0.5.1
@@ -82,8 +82,8 @@ importers:
         specifier: ^5.0.6
         version: 5.0.6
       '@types/node':
-        specifier: '22'
-        version: 22.20.8
+        specifier: '26'
+        version: 26.6.12
       '@types/supertest':
         specifier: ^7.2.1
         version: 7.2.1
@@ -107,7 +107,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.3(@types/node@22.20.8)(jiti@2.7.0))
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0))
 
   apps/web:
     dependencies:
@@ -116,10 +116,10 @@ importers:
         version: 1.91.0(@types/react@19.3.4)(react@19.3.1)
       next:
         specifier: ^16.5.1
-        version: 16.5.1(@babel/core@7.29.19)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.5.1(@babel/core@7.29.19)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-intl:
         specifier: ^4.17.3
-        version: 4.17.3(@swc/helpers@0.5.24)(@types/react@19.3.4)(next@16.5.1(@babel/core@7.29.19)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 4.17.3(@swc/helpers@0.5.24)(@types/react@19.3.4)(next@16.5.1(@babel/core@7.29.19)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -146,8 +146,8 @@ importers:
         specifier: ^16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
-        specifier: '22'
-        version: 22.20.8
+        specifier: '26'
+        version: 26.6.12
       '@types/react':
         specifier: ^19.3.4
         version: 19.3.4
@@ -156,7 +156,7 @@ importers:
         version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
         specifier: ^6.3.1
-        version: 6.3.1(vite@8.4.3(@types/node@22.20.8)(jiti@2.7.0))
+        version: 6.3.1(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0))
       eslint:
         specifier: ^10.17.0
         version: 10.17.0(jiti@2.7.0)
@@ -177,7 +177,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.3(@types/node@22.20.8)(jiti@2.7.0))
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0))
 
   database:
     dependencies:
@@ -186,20 +186,20 @@ importers:
         version: 7.10.1
       '@prisma/client':
         specifier: 7.10.1
-        version: 7.10.1(prisma@7.10.1(@types/node@22.20.8)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
+        version: 7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
       pg:
         specifier: ^8.23.1
         version: 8.23.1
       prisma:
         specifier: 7.10.1
-        version: 7.10.1(@types/node@22.20.8)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        version: 7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
     devDependencies:
       '@itcamp/config':
         specifier: workspace:^
         version: link:../packages/config
       '@types/node':
-        specifier: '22'
-        version: 22.20.8
+        specifier: '26'
+        version: 26.6.12
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
@@ -1547,8 +1547,8 @@ packages:
   '@types/methods@1.1.4':
     resolution: {integrity: sha512-ymXWVrDiCxTBE3+RIrrP533E70eA+9qu7zdWoHuOmGujkYtzf4HQF96b8nwHLqhuf4ykX61IGRIB38CC6/sImQ==}
 
-  '@types/node@22.20.8':
-    resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@types/pg@8.23.1':
     resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
@@ -3886,8 +3886,8 @@ packages:
     resolution: {integrity: sha512-nWJ91DjeOkej/TA8pXQ3myruKpKEYgqvpw9lz4OPHj/NWFNluYrjbz9j01CJ8yKQd2g4jFoOkINCTW2I5LEEyw==}
     engines: {node: '>= 0.4'}
 
-  undici-types@6.21.0:
-    resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
+  undici-types@8.9.0:
+    resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
   unpipe@1.0.0:
     resolution: {integrity: sha512-pjy2bYhSsufwWlKwPc+l3cN7+wuJlK6uz0YdJEOlQDbl6jo/YlPi4mb8agUkVC8BF7V8NuzeyPNqRksA3hztKQ==}
@@ -4534,7 +4534,7 @@ snapshots:
       class-validator: 0.15.1
       typescript: 6.0.3
 
-  '@nestjs/terminus@12.2.1(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(@nestjs/swagger@12.1.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(typescript@6.0.3))(@prisma/client@7.10.1(prisma@7.10.1(@types/node@22.20.8)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3))(reflect-metadata@0.2.2)(rxjs@7.8.2)':
+  '@nestjs/terminus@12.2.1(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(@nestjs/swagger@12.1.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(typescript@6.0.3))(@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3))(reflect-metadata@0.2.2)(rxjs@7.8.2)':
     dependencies:
       '@nestjs/common': 12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/core': 12.6.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -4542,7 +4542,7 @@ snapshots:
       rxjs: 7.8.2
     optionalDependencies:
       '@nestjs/swagger': 12.1.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(typescript@6.0.3)
-      '@prisma/client': 7.10.1(prisma@7.10.1(@types/node@22.20.8)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
+      '@prisma/client': 7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)
 
   '@nestjs/testing@12.6.3(@nestjs/common@12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(@nestjs/platform-express@12.6.3)':
     dependencies:
@@ -4723,11 +4723,11 @@ snapshots:
 
   '@prisma/client-runtime-utils@7.10.1': {}
 
-  '@prisma/client@7.10.1(prisma@7.10.1(@types/node@22.20.8)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)':
+  '@prisma/client@7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3)':
     dependencies:
       '@prisma/client-runtime-utils': 7.10.1
     optionalDependencies:
-      prisma: 7.10.1(@types/node@22.20.8)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      prisma: 7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       typescript: 6.0.3
 
   '@prisma/config@7.10.1(magicast@0.5.5)':
@@ -5087,7 +5087,7 @@ snapshots:
       picocolors: 1.1.1
       redent: 3.0.0
     optionalDependencies:
-      vitest: 5.1.2(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.3(@types/node@22.20.8)(jiti@2.7.0))
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0))
 
   '@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -5132,7 +5132,7 @@ snapshots:
   '@types/body-parser@2.2.0':
     dependencies:
       '@types/connect': 3.4.38
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
 
   '@types/chai@5.2.3':
     dependencies:
@@ -5141,7 +5141,7 @@ snapshots:
 
   '@types/connect@3.4.38':
     dependencies:
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
 
   '@types/cookiejar@2.1.5': {}
 
@@ -5181,7 +5181,7 @@ snapshots:
 
   '@types/express-serve-static-core@5.1.4':
     dependencies:
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
       '@types/qs': 6.15.1
       '@types/range-parser': 1.2.7
       '@types/send': 1.2.1
@@ -5204,13 +5204,13 @@ snapshots:
 
   '@types/methods@1.1.4': {}
 
-  '@types/node@22.20.8':
+  '@types/node@26.6.12':
     dependencies:
-      undici-types: 6.21.0
+      undici-types: 8.9.0
 
   '@types/pg@8.23.1':
     dependencies:
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
       pg-protocol: 1.16.1
       pg-types: 2.2.0
 
@@ -5228,18 +5228,18 @@ snapshots:
 
   '@types/send@1.2.1':
     dependencies:
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
 
   '@types/serve-static@2.2.0':
     dependencies:
       '@types/http-errors': 2.0.5
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
 
   '@types/superagent@8.1.11':
     dependencies:
       '@types/cookiejar': 2.1.5
       '@types/methods': 1.1.4
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
       form-data: 4.0.7
 
   '@types/supertest@7.2.1':
@@ -5253,7 +5253,7 @@ snapshots:
 
   '@types/ws@8.18.2':
     dependencies:
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
 
   '@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
@@ -5494,10 +5494,10 @@ snapshots:
       d3-time-format: 4.1.0
       internmap: 2.0.3
 
-  '@vitejs/plugin-react@6.3.1(vite@8.4.3(@types/node@22.20.8)(jiti@2.7.0))':
+  '@vitejs/plugin-react@6.3.1(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0))':
     dependencies:
       '@rolldown/pluginutils': 1.1.2
-      vite: 8.4.3(@types/node@22.20.8)(jiti@2.7.0)
+      vite: 8.4.3(@types/node@26.6.12)(jiti@2.7.0)
 
   '@vitest/coverage-v8@5.1.2(vitest@5.1.2)':
     dependencies:
@@ -5509,7 +5509,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.3(@types/node@22.20.8)(jiti@2.7.0))
+      vitest: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0))
 
   '@vitest/istanbul-lib-coverage@2.1.2': {}
 
@@ -5517,14 +5517,14 @@ snapshots:
     dependencies:
       '@vitest/istanbul-lib-coverage': 2.1.2
 
-  '@vitest/mocker@5.1.2(vite@8.4.3(@types/node@22.20.8)(jiti@2.7.0))':
+  '@vitest/mocker@5.1.2(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.4.5
     optionalDependencies:
-      vite: 8.4.3(@types/node@22.20.8)(jiti@2.7.0)
+      vite: 8.4.3(@types/node@26.6.12)(jiti@2.7.0)
 
   '@vitest/spy@5.1.2': {}
 
@@ -5707,7 +5707,7 @@ snapshots:
 
   buffer-image-size@0.6.4:
     dependencies:
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
 
   busboy@1.6.0:
     dependencies:
@@ -6110,7 +6110,7 @@ snapshots:
       eslint: 10.17.0(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@10.17.0(jiti@2.7.0)))(eslint@10.17.0(jiti@2.7.0))
-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@10.17.0(jiti@2.7.0)))(eslint@10.17.0(jiti@2.7.0)))(eslint@10.17.0(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@10.17.0(jiti@2.7.0))
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.17.0(jiti@2.7.0))
       eslint-plugin-react: 7.37.5(eslint@10.17.0(jiti@2.7.0))
       eslint-plugin-react-hooks: 7.1.1(eslint@10.17.0(jiti@2.7.0))
@@ -6145,7 +6145,7 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@10.17.0(jiti@2.7.0)))(eslint@10.17.0(jiti@2.7.0)))(eslint@10.17.0(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@10.17.0(jiti@2.7.0))
     transitivePeerDependencies:
       - supports-color
 
@@ -6159,7 +6159,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@10.17.0(jiti@2.7.0)))(eslint@10.17.0(jiti@2.7.0)))(eslint@10.17.0(jiti@2.7.0)):
+  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@10.17.0(jiti@2.7.0)):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.2.1
@@ -6539,7 +6539,7 @@ snapshots:
 
   happy-dom@21.0.4:
     dependencies:
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
       '@types/whatwg-mimetype': 3.0.2
       '@types/ws': 8.18.2
       buffer-image-size: 0.6.4
@@ -6961,9 +6961,9 @@ snapshots:
       busboy: 1.6.0
       type-is: 1.6.18
 
-  mysql2@3.24.4(@types/node@22.20.8):
+  mysql2@3.24.4(@types/node@26.6.12):
     dependencies:
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
       aws-ssl-profiles: 1.1.2
       generate-function: 2.3.1
       iconv-lite: 0.7.3
@@ -6997,7 +6997,7 @@ snapshots:
       pino-http: 11.0.0
       rxjs: 7.8.2
 
-  next-intl@4.17.3(@swc/helpers@0.5.24)(@types/react@19.3.4)(next@16.5.1(@babel/core@7.29.19)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  next-intl@4.17.3(@swc/helpers@0.5.24)(@types/react@19.3.4)(next@16.5.1(@babel/core@7.29.19)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:
       '@eloqnt/config': 0.1.2
       '@eloqnt/extractor': 0.1.2(@swc/helpers@0.5.24)
@@ -7010,7 +7010,7 @@ snapshots:
       '@parcel/watcher': 2.6.0
       '@swc/core': 1.16.30(@swc/helpers@0.5.24)
       negotiator: 1.1.0
-      next: 16.5.1(@babel/core@7.29.19)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.1(@babel/core@7.29.19)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       use-intl: 4.16.2(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
@@ -7018,7 +7018,7 @@ snapshots:
     transitivePeerDependencies:
       - '@swc/helpers'
 
-  next@16.5.1(@babel/core@7.29.19)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@16.5.1(@babel/core@7.29.19)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 16.5.1
       '@next/safe-image-optimization': 0.0.5
@@ -7038,7 +7038,7 @@ snapshots:
       '@next/swc-linux-x64-musl': 16.5.1
       '@next/swc-win32-arm64-msvc': 16.5.1
       '@next/swc-win32-x64-msvc': 16.5.1
-      sharp: 0.35.6(@types/node@22.20.8)
+      sharp: 0.35.6(@types/node@26.6.12)
     transitivePeerDependencies:
       - '@babel/core'
       - '@next/safe-image-optimization-wasm32'
@@ -7278,13 +7278,13 @@ snapshots:
       ansi-styles: 5.2.0
       react-is: 17.0.2
 
-  prisma@7.10.1(@types/node@22.20.8)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3):
+  prisma@7.10.1(@types/node@26.6.12)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3):
     dependencies:
       '@prisma/config': 7.10.1(magicast@0.5.5)
       '@prisma/dev': 0.24.17(typescript@6.0.3)
       '@prisma/engines': 7.10.1
       '@prisma/studio-core': 0.33.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      mysql2: 3.24.4(@types/node@22.20.8)
+      mysql2: 3.24.4(@types/node@26.6.12)
       postgres: 3.4.7
     optionalDependencies:
       typescript: 6.0.3
@@ -7544,7 +7544,7 @@ snapshots:
 
   setprototypeof@1.2.0: {}
 
-  sharp@0.35.6(@types/node@22.20.8):
+  sharp@0.35.6(@types/node@26.6.12):
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
@@ -7575,7 +7575,7 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.6
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
     optional: true
 
   shebang-command@2.0.0:
@@ -7873,7 +7873,7 @@ snapshots:
       has-symbols: 1.1.0
       which-boxed-primitive: 1.1.1
 
-  undici-types@6.21.0: {}
+  undici-types@8.9.0: {}
 
   unpipe@1.0.0: {}
 
@@ -7931,7 +7931,7 @@ snapshots:
 
   vary@1.1.2: {}
 
-  vite@8.4.3(@types/node@22.20.8)(jiti@2.7.0):
+  vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -7939,15 +7939,15 @@ snapshots:
       rolldown: 1.4.0
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
       fsevents: 2.3.3
       jiti: 2.7.0
       napi-windows-process-start-time: 0.1.0
 
-  vitest@5.1.2(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.3(@types/node@22.20.8)(jiti@2.7.0)):
+  vitest@5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.3(@types/node@22.20.8)(jiti@2.7.0))
+      '@vitest/mocker': 5.1.2(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -7958,10 +7958,10 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
-      vite: 8.4.3(@types/node@22.20.8)(jiti@2.7.0)
+      vite: 8.4.3(@types/node@26.6.12)(jiti@2.7.0)
       why-is-node-running: 3.2.1
     optionalDependencies:
-      '@types/node': 22.20.8
+      '@types/node': 26.6.12
       '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
       happy-dom: 21.0.4
     transitivePeerDependencies:
