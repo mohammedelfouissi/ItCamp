@@ -112,7 +112,7 @@ jobs:
       - name: Build web
         run: docker build -f infrastructure/docker/web/Dockerfile -t itcamp-web:ci .
       - name: Scan Trivy (bloquant sur CRITICAL)
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: itcamp-api:ci
@@ -120,7 +120,7 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
       - name: Scan Trivy web
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: itcamp-web:ci
@@ -128,7 +128,7 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
       - name: SBOM CycloneDX
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
