@@ -46,12 +46,16 @@ model User {
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  profile        UserProfile?
-  roles          UserRole[]      @relation("UserRoles")
-  grantedRoles   UserRole[]      @relation("RoleGrantedBy")
-  sessions       Session[]
-  securityEvents SecurityEvent[]
-  auditLogs      AuditLog[]
+  profile                 UserProfile?
+  roles                   UserRole[]               @relation("UserRoles")
+  grantedRoles            UserRole[]               @relation("RoleGrantedBy")
+  sessions                Session[]
+  securityEvents          SecurityEvent[]
+  auditLogs               AuditLog[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  mfaCredential           MfaCredential?
+  recoveryCodes           RecoveryCode[]
 
   @@index([status])
   @@map("users")
@@ -127,16 +131,18 @@ model RolePermission {
 
 /// Session navigateur. Seul le hash SHA-256 du token est stocké (ADR-0004).
 model Session {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String    @map("user_id") @db.Uuid
-  tokenHash   Bytes     @unique @map("token_hash")
-  ip          String?   @db.Inet
-  userAgent   String?   @map("user_agent") @db.VarChar(512)
-  mfaVerified Boolean   @default(false) @map("mfa_verified")
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastSeenAt  DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
-  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
-  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  tokenHash       Bytes     @unique @map("token_hash")
+  ip              String?   @db.Inet
+  userAgent       String?   @map("user_agent") @db.VarChar(512)
+  mfaVerified     Boolean   @default(false) @map("mfa_verified")
+  /// Dernière preuve d'identité (mot de passe ou MFA) : base de la réauthentification récente.
+  authenticatedAt DateTime  @default(now()) @map("authenticated_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt      DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -200,4 +206,63 @@ model FeatureFlag {
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("feature_flags")
+}
+
+/// Jeton de vérification d'email : seul le hash SHA-256 est stocké, usage unique.
+model EmailVerificationToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash Bytes     @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+/// Jeton de réinitialisation de mot de passe : hash SHA-256, usage unique, courte durée.
+model PasswordResetToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash Bytes     @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// Secret TOTP chiffré (AES-256-GCM : iv | tag | ciphertext). enabledAt nul = configuration en attente.
+model MfaCredential {
+  userId          String    @id @map("user_id") @db.Uuid
+  secretEncrypted Bytes     @map("secret_encrypted")
+  enabledAt       DateTime? @map("enabled_at") @db.Timestamptz(3)
+  /// Dernier pas de temps TOTP accepté : empêche le rejeu d'un code (RFC 6238 §5.2).
+  lastUsedStep    BigInt?   @map("last_used_step")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("mfa_credentials")
+}
+
+/// Code de récupération MFA : hash SHA-256 (code aléatoire de 80 bits), usage unique.
+model RecoveryCode {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  Bytes     @unique @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recovery_codes")
 }

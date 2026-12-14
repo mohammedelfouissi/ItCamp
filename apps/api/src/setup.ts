@@ -2,6 +2,7 @@ import { type INestApplication, ValidationPipe, VersioningType } from '@nestjs/c
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { NextFunction, Request, Response } from 'express';
+import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { ProblemDetailsFilter } from './common/problem-details.filter';
@@ -26,6 +27,7 @@ export function configureApp(app: NestExpressApplication): INestApplication {
   // Ne faire confiance aux en-têtes X-Forwarded-* que derrière un proxy connu (SR-HTTP-7).
   express.set('trust proxy', config.TRUST_PROXY ? 1 : false);
 
+  app.use(cookieParser());
   app.useBodyParser('json', { limit: config.HTTP_BODY_LIMIT });
   app.useBodyParser('urlencoded', { limit: config.HTTP_BODY_LIMIT, extended: false });
 

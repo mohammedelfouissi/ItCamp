@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Logger,
 } from '@nestjs/common';
+import { TooManyRequestsException } from '../security/rate-limiter.service';
 import { ProblemDetailsFilter, type ProblemDetails } from './problem-details.filter';
 
 function createHost() {
@@ -12,6 +13,10 @@ function createHost() {
     statusCode: 0,
     contentType: '',
     body: undefined as ProblemDetails | undefined,
+    headers: {} as Record<string, string>,
+    setHeader(name: string, value: string) {
+      this.headers[name] = value;
+    },
     status(code: number) {
       this.statusCode = code;
       return this;
@@ -86,5 +91,13 @@ describe('ProblemDetailsFilter', () => {
     );
     expect(res.statusCode).toBe(413);
     expect(res.body?.title).toBe('Payload Too Large');
+  });
+
+  it('expose un code stable et l en-tête Retry-After pour le rate limiting', () => {
+    const { host, res } = createHost();
+    filter.catch(new TooManyRequestsException(42), host);
+    expect(res.statusCode).toBe(429);
+    expect(res.body?.code).toBe('rate_limited');
+    expect(res.headers['Retry-After']).toBe('42');
   });
 });

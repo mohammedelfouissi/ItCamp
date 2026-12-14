@@ -1,4 +1,4 @@
-# CI ItCamp — Phase 1 : installation reproductible, lint, typecheck, tests (unitaires + e2e sur vrais services),
+# CI ItCamp — Phases 1-2 : installation reproductible, lint, typecheck, tests (unitaires + e2e sur vrais services),
 # build, analyse des dépendances, détection de secrets, SAST, construction et scan des images.
 name: CI
 
@@ -40,21 +40,33 @@ jobs:
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:latest
+        ports: ['1025:1025', '8025:8025']
+        options: >-
+          --health-cmd "/mailpit readyz" --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://itcamp:ci-only-password@localhost:5432/itcamp?schema=public
       REDIS_URL: redis://localhost:6379/0
       SESSION_SECRET: ci-only-session-secret-0123456789abcdefghijklmnop
       API_CORS_ORIGINS: http://localhost:3000
+      WEB_BASE_URL: http://localhost:3000
+      SMTP_HOST: localhost
+      SMTP_PORT: '1025'
+      MAIL_FROM: 'ItCamp CI <no-reply@itcamp.local>'
+      MAILPIT_API_URL: http://localhost:8025
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
+      - name: Clé MFA éphémère (générée à chaque exécution, jamais stockée)
+        run: echo "MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       - name: Installation reproductible
         run: pnpm install --frozen-lockfile
       - name: Génération du client Prisma et build des packages
@@ -71,7 +83,7 @@ jobs:
         run: pnpm typecheck
       - name: Tests unitaires
         run: pnpm test
-      - name: Tests e2e API (PostgreSQL + Redis réels)
+      - name: Tests e2e API (PostgreSQL, Redis et Mailpit réels)
         run: pnpm --filter @itcamp/api test:e2e
       - name: Build
         run: pnpm build
@@ -83,10 +95,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -97,8 +109,20 @@ jobs:
     container:
       image: semgrep/semgrep
     steps:
-      - uses: actions/checkout@v4
-      - run: semgrep scan --config p/typescript --config p/nodejsscan --config p/owasp-top-ten --error --metrics off
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Règles exclues (justification dans docs/security/semgrep-exclusions.md) :
+      # - njsscan « good_* » : signalent la PRÉSENCE d'en-têtes de sécurité, pas un défaut ;
+      # - réglages pnpm ≥ 10 (minimumReleaseAge, trustPolicy, blockExoticSubdeps) : pnpm 9 ne les connaît pas,
+      #   migration suivie dans le BACKLOG (SC-01).
+      - run: >-
+          semgrep scan --config p/typescript --config p/nodejsscan --config p/owasp-top-ten --error --metrics off
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_check_csp
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_hsts
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_referrer_policy
+          --exclude-rule package_managers.npm.npm-missing-minimum-release-age.npm-missing-minimum-release-age
+          --exclude-rule package_managers.pnpm.pnpm-block-exotic-sub-dependencies.pnpm-block-exotic-sub-dependencies
+          --exclude-rule package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
+          --exclude-rule package_managers.pnpm.pnpm-trust-policy.pnpm-trust-policy
 
   images:
     name: Images Docker + scan Trivy + SBOM
@@ -106,13 +130,13 @@ jobs:
     timeout-minutes: 30
     needs: quality
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build API
         run: docker build -f infrastructure/docker/api/Dockerfile --target runtime -t itcamp-api:ci .
       - name: Build web
         run: docker build -f infrastructure/docker/web/Dockerfile -t itcamp-web:ci .
       - name: Scan Trivy (bloquant sur CRITICAL)
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
           image-ref: itcamp-api:ci
@@ -120,7 +144,7 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
       - name: Scan Trivy web
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
           image-ref: itcamp-web:ci
@@ -128,13 +152,13 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
       - name: SBOM CycloneDX
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
           format: cyclonedx
           output: sbom.cdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
           path: sbom.cdx.json

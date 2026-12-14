@@ -1,55 +1,46 @@
 # ItCamp — État du projet
 
-Dernière mise à jour : 2026-12-14 (heure de fin de session). Ce fichier ne contient que des résultats
+Dernière mise à jour : 2026-12-14. Ce fichier ne contient que des résultats
 réellement observés ; rien n'est extrapolé.
 
 ## Phase actuelle
 
-**Phase 1 — Fondations : terminée**, à une réserve près : la CI GitHub Actions n'a pas encore été
-exécutée, car le dépôt n'a pas de remote.
-Prochaine phase : **Phase 2 — Identité et sécurité**.
+**Phase 2 — Identité et sécurité : API terminée et testée** (branche `feat/phase-2-identity`).
+Reste pour clore la phase : l'interface web d'authentification (P2-11), la CSP à nonce côté web (P2-08)
+et la séparation des rôles SQL (P2-12, reportée).
 
-## Critères de sortie de la Phase 1
+Phase 1 : terminée. Le dépôt est publié sur GitHub (`mohammedelfouissi/ItCamp`) ; sur le commit `6680811`,
+le job CI « Lint, typecheck, tests, build » **a réussi sur GitHub**. Deux jobs ont échoué et sont corrigés
+sur la branche Phase 2 : Trivy (version d'action `0.33.1` inexistante, le tag réel est `v0.33.1`) et Semgrep
+(voir « Problèmes rencontrés », points 7 et 8).
 
-| Critère (ROADMAP.md) | Résultat |
-|----------------------|----------|
-| `pnpm install --frozen-lockfile` OK | ✅ (lockfile généré, installation reproductible localement) |
-| Lint, typecheck, tests verts | ✅ voir « Résultats des tests » |
-| Migration Prisma appliquée sur PostgreSQL | ✅ `20261214214043_init_identity`, `prisma migrate status` : « Database schema is up to date! » |
-| `/api/v1/health/ready` vérifie DB et Redis | ✅ `{"status":"ok","checks":{"database":"up","redis":"up"}}` (API compilée lancée avec Node) |
-| Web build OK | ✅ `next build` : routes `/[locale]`, `/[locale]/[...rest]`, proxy i18n |
-| `docker compose up` démarre la stack | ✅ `docker compose up --build -d` : exit 0, tous les services sains |
-| Workflow CI valide | ⏳ écrit (`.github/workflows/ci.yml`) mais **pas encore exécuté** : aucun remote GitHub configuré |
+## Phase 2 — ce qui est livré (API)
 
-## Fonctionnalités terminées
+| Élément | Détail vérifié |
+|---------|----------------|
+| Inscription + vérification email | jeton 256 bits, seul le SHA-256 est stocké, usage unique, 24 h ; email via Mailpit en local |
+| Anti-énumération | même réponse 202 pour une adresse libre ou prise (le titulaire reçoit un avertissement), même message à la connexion, même coût argon2 dans les deux branches |
+| Mots de passe | argon2id (m=19456, t=2, p=1), politique NIST 800-63B (12 à 128 caractères Unicode, liste de mots de passe courants, pas l'adresse), rehash transparent |
+| Sessions | jeton opaque côté serveur (PostgreSQL + cache Redis), cookie `HttpOnly`, `SameSite=Lax`, préfixe `__Host-` quand `Secure` ; expiration absolue (7 j) et d'inactivité (24 h, 30 min pour les rôles privilégiés) ; rotation à la connexion, après MFA et après changement de mot de passe |
+| Gestion des sessions | liste, révocation unitaire (404 pour la session d'autrui), « déconnecter tous les appareils » |
+| Réinitialisation / changement de mot de passe | jeton 30 min à usage unique, toutes les sessions révoquées, email de notification |
+| RBAC | guard global **deny-by-default** (toute route est privée sauf `@Public()`), permissions par route, 5 rôles hérités ; un admin ne peut ni se modifier ni attribuer un rôle administratif ; réauthentification récente (10 min) exigée pour les rôles administratifs ; le dernier super_admin ne peut être retiré |
+| MFA TOTP | secret chiffré AES-256-GCM, protection contre le rejeu (`lastUsedStep`), 10 codes de récupération à usage unique hachés ; **obligatoire pour les rôles privilégiés** en production |
+| CSRF | vérification d'`Origin` / `Sec-Fetch-Site` + double-submit signé (HMAC lié à la session) sur toute requête mutante authentifiée |
+| Rate limiting | Redis (script Lua atomique, clés hachées) : connexion par compte (5/15 min) et par IP, inscription, emails, MFA ; 429 + `Retry-After` |
+| Audit | journal chaîné par hash (verrou consultatif), append-only garanti par trigger ; vérification de la chaîne via `GET /api/v1/admin/audit-logs/verify` |
+| Amorçage des rôles | **aucun compte administrateur prédéfini** : `pnpm --filter @itcamp/api grant-role -- --email <adresse> --role super_admin --confirm` sur un compte existant et vérifié, journalisé dans l'audit |
 
-- Documents de conception Phase 0 : PROJECT_SPEC, ARCHITECTURE, REQUIREMENTS, SECURITY_REQUIREMENTS,
-  THREAT_MODEL (STRIDE, DFD, registre des risques), DATABASE_DESIGN (ERD Mermaid), DESIGN_SYSTEM
-  (contrastes calculés), ROADMAP, BACKLOG ; ADR 0001 à 0008.
-- Monorepo pnpm + Turborepo ; config partagée TypeScript strict / ESLint (typé) / Prettier.
-- `database` : schéma Prisma 7 (users, user_profiles, roles, permissions, user_roles, role_permissions,
-  sessions, security_events, audit_logs, application_settings, feature_flags), extensions pgcrypto/citext/pg_trgm,
-  contraintes CHECK, **trigger rendant `audit_logs` immuable**, seed idempotent (5 rôles, 21 permissions,
-  3 feature flags dont `code_execution=false`).
-- `apps/api` (NestJS 12) : `/api/v1` versionné, configuration validée par Zod (refus des secrets fictifs et
-  des origines HTTP en production), logs Pino JSON avec redaction et `X-Request-Id` (UUID uniquement),
-  erreurs RFC 9457 sans stack trace, Helmet (CSP `default-src 'none'`), CORS en liste blanche, limite de corps
-  1 MiB, timeouts HTTP, liveness/readiness, OpenAPI hors production, arrêt propre.
-- `apps/web` (Next.js 16) : App Router, next-intl FR (défaut) / EN / AR avec `dir="rtl"`, tokens du design
-  system (clair/sombre, `prefers-reduced-motion`, focus visible), lien d'évitement, page d'accueil réelle
-  (l'état des services provient de l'API, rien n'est simulé), 404 localisée, en-têtes de sécurité de base.
-- Docker : Dockerfiles multi-stage non-root, Compose avec durcissement (`no-new-privileges`, `cap_drop`,
-  `read_only`, limites CPU/RAM, ports sur 127.0.0.1, réseaux front/back séparés), service `migrate` dédié.
-- `scripts/init-env.mjs` : génère `.env` avec secrets aléatoires, n'écrase jamais un fichier existant.
-- CI GitHub Actions + Dependabot.
+Migrations ajoutées : `*_auth_tokens_mfa`, `20261214230307_session_authenticated_at`.
 
 ## Fonctionnalités en cours
 
-Aucune (fin de Phase 1).
+- P2-11 : pages web (connexion, inscription, vérification, mot de passe oublié, sessions, MFA) en FR/EN/AR.
+- P2-08 : CSP à nonce dans `apps/web`.
 
 ## Fonctionnalités restantes
 
-Toutes celles des Phases 2 à 8 (voir [BACKLOG.md](BACKLOG.md)). Prochain incrément : P2-01 à P2-12.
+P2-12 (rôles SQL séparés), puis Phases 3 à 8 (voir [BACKLOG.md](BACKLOG.md)).
 
 ## Décisions techniques (résumé)
 
@@ -81,22 +72,44 @@ pnpm audit                        # puis override effect
 docker compose build api migrate / docker compose up --build -d
 ```
 
-## Résultats réels des tests (2026-12-14, Windows 10, Node 22.21.0)
+## Résultats réels des tests
+
+### Phase 2 (2026-12-14, Windows 10, Node 26.15.0, PostgreSQL/Redis/Mailpit du docker-compose)
+
+| Suite | Résultat |
+|-------|----------|
+| `tsc --noEmit` (api) | ✅ 0 erreur |
+| `pnpm lint` (api) | ✅ 0 erreur, 0 avertissement |
+| `pnpm format:check` | ✅ |
+| API — tests unitaires | ✅ 4 fichiers, **33 tests passés** (dont politique de mot de passe, AES-GCM et détection d'altération, codes de récupération, hash d'audit canonique, PermissionsGuard) |
+| API — tests e2e | ✅ 2 fichiers, **21 tests passés** : les 9 de la Phase 1 + 12 scénarios de sécurité (voir ci-dessous) |
+| `grant-role` | ✅ refuse sans `--confirm` et pour un compte inconnu ; attribution effective et entrée d'audit `role.assigned` (`via: cli`) |
+
+Scénarios e2e de sécurité (`apps/api/test/auth.e2e-spec.ts`) : accès anonyme refusé (401 problem+json) ;
+anti-énumération à l'inscription et à la connexion ; mot de passe faible et mass assignment (`roles`) refusés ;
+connexion refusée avant vérification de l'email, jeton de vérification à usage unique ; cookies `HttpOnly` /
+`SameSite=Lax`, apprenant refusé sur `/admin/*` (403) ; CSRF (jeton absent, forgé, origine étrangère) ;
+IDOR sur la révocation de session (404) et révocation globale ; 429 + `Retry-After` après 5 échecs ;
+réinitialisation (jeton unique, sessions révoquées, ancien mot de passe refusé) ; MFA (code invalide, rejeu
+refusé, rotation de session, code de récupération à usage unique) ; admin sans MFA bloqué
+(`mfa_enrollment_required`), escalade vers `super_admin` et auto-modification refusées, chaîne d'audit valide.
+
+### Phase 1 (2026-12-14, Node 22.21.0, puis revalidé sous Node 26.15.0)
 
 | Suite | Résultat |
 |-------|----------|
 | `pnpm format:check` | ✅ « All matched files use Prettier code style! » |
 | `pnpm lint` (Turborepo, 3 tâches) | ✅ 0 erreur, 0 avertissement |
 | `pnpm typecheck` (database, api, web) | ✅ 4 tâches réussies |
-| API — tests unitaires Vitest | ✅ 3 fichiers, **17 tests passés** (config, redaction des logs, filtre RFC 9457) |
-| API — tests e2e Vitest + Supertest (PostgreSQL et Redis réels) | ✅ 1 fichier, **9 tests passés** : live, ready, en-têtes de sécurité, X-Request-Id anti-forgery, 404 problem+json, 413 corps trop gros, CORS liste blanche, OpenAPI, immutabilité d'`audit_logs` |
-| Web — tests Vitest | ✅ 3 fichiers, **10 tests passés** (routing/RTL, cohérence des clés FR/EN/AR, sonde API, badge accessible) |
+| API — tests unitaires Vitest | ✅ 3 fichiers, 17 tests passés |
+| API — tests e2e (PostgreSQL et Redis réels) | ✅ 1 fichier, 9 tests passés |
+| Web — tests Vitest | ✅ 3 fichiers, 10 tests passés |
 | `next build` | ✅ |
 | `pnpm audit` | ✅ « No known vulnerabilities found » (après override) |
-| Gitleaks (local) | ✅ aucun secret dans les fichiers suivis (détections uniquement dans `.env` et `.next/`, ignorés) |
-| Semgrep / Trivy | ⏳ configurés en CI, non exécutés localement |
+| Gitleaks (local) | ✅ aucun secret dans les fichiers suivis |
+| CI GitHub (commit `6680811`) | ✅ job qualité ; ❌ Semgrep et Trivy (corrigés sur la branche Phase 2) |
 
-Couverture : non mesurée à ce stade (pas encore de module métier ; objectif 80 % applicable dès la Phase 2).
+Couverture : non mesurée (`pnpm --filter @itcamp/api test:cov` disponible ; seuil à fixer avec l'UI Phase 2).
 
 ## Docker
 
@@ -115,28 +128,35 @@ Gitleaks (exécuté localement en mode dossier) : 16 détections, **toutes dans 
 
 ## Problèmes rencontrés
 
-1. **Node 22.21.0 trop ancien** pour plusieurs outils récents (`@nestjs/schematics`, `jsdom`, Jest + NestJS 12 ESM).
-   Contournements documentés ci-dessus. **Recommandation : installer Node 24 LTS ou ≥ 22.22.3** (installation
-   système nécessitant les droits administrateur, laissée à l'utilisateur).
+1. Node 22.21.0 trop ancien pour plusieurs outils : **résolu** en installant Node 26.15.0 LTS (winget), avec
+   l'accord de l'utilisateur. Les contournements de la Phase 1 (Vitest, tsc, happy-dom) restent en place.
 2. `corepack enable` refusé (EPERM) : pnpm installé via `npm install -g`.
-3. Conflit ESLint « Cannot redefine plugin @typescript-eslint » entre eslint-config-next et la config partagée :
-   résolu en retirant l'instance embarquée par Next.
-4. Prisma signale l'absence d'OpenSSL dans `node:22-bookworm-slim` : OpenSSL ajouté à l'image.
+3. Conflit ESLint « Cannot redefine plugin @typescript-eslint » avec eslint-config-next : résolu.
+4. Prisma signale l'absence d'OpenSSL dans l'image slim : OpenSSL ajouté.
+5. Prisma 7 type les colonnes `Bytes` en `Uint8Array<ArrayBuffer>` : type `Bytes` dédié dans `security/crypto.ts`.
+6. La colonne `sessions.authenticated_at` était utilisée par le code mais absente du schéma : détecté par
+   les tests e2e (500 à la connexion), corrigé par migration.
+7. CI : tag `aquasecurity/trivy-action@0.33.1` introuvable (les tags portent un `v`) ; actions mises à jour
+   (checkout v7, setup-node v7, pnpm/action-setup v6, upload-artifact v7, trivy-action v0.36.0).
+   Les PR Dependabot échouaient pour la même raison.
+8. CI Semgrep : 26 constats bloquants. Corrigés : tag GCM explicite, 11 actions épinglées par SHA, délai
+   Dependabot de 7 jours, faux positif regex. Exclus avec justification
+   ([docs/security/semgrep-exclusions.md](docs/security/semgrep-exclusions.md)) : règles « good » d'en-têtes
+   présents, réglages exigeant pnpm ≥ 10 (SC-01), 2 valeurs de test fictives.
+   Relance locale (image `semgrep/semgrep`, mêmes arguments que la CI) : **0 constat**.
 
 ## Risques résiduels
 
 | Risque | Niveau | Traitement |
 |--------|--------|------------|
-| Pas d'authentification ni d'autorisation (aucune route métier encore) | n/a Phase 1 | Phase 2 |
+| Interface web d'authentification absente (l'API est utilisable, pas encore l'UI) | Moyen | P2-11 |
 | CSP du frontend partielle (pas de `script-src` à nonce) | Moyen | P2-08 |
-| Un seul compte PostgreSQL (pas encore de séparation migrator/app) | Moyen | P2-12 ; le trigger protège déjà `audit_logs` |
-| CI jamais exécutée sur GitHub | Moyen | à valider dès l'ajout d'un remote |
-| Versions récentes (Next 16, NestJS 12, Prisma 7, ESLint 10) : écosystème jeune | Faible à moyen | Dependabot + tests |
-| Node local obsolète (correctifs de sécurité manquants) | Moyen | mise à jour recommandée |
+| Un seul compte PostgreSQL (pas de séparation migrator/app) | Moyen | P2-12 ; le trigger protège déjà `audit_logs` |
+| Vérification « dernier super_admin » hors transaction verrouillée (course théorique entre deux retraits simultanés) | Faible | à verrouiller avec P2-12 |
+| Emails envoyés de façon synchrone (latence SMTP visible) | Faible | file BullMQ prévue avec le worker (Phase 3) |
+| Versions récentes (Next 16, NestJS 12, Prisma 7, ESLint 10) | Faible à moyen | Dependabot + tests |
 | Pas de licence choisie | — | décision du porteur du projet |
 
 ## Prochaine action
 
-Phase 2, dans l'ordre : P2-12 (rôles SQL), P2-05 (RBAC deny-by-default), P2-01/P2-02 (inscription, sessions
-`__Host-`), P2-07 (rate limiting), P2-04, P2-03, P2-06 (MFA), P2-08 (CSRF + CSP à nonce), P2-09 (audit chaîné),
-P2-10 (tests IDOR/élévation), P2-11 (UI + Playwright/axe).
+P2-11 (pages d'authentification FR/EN/AR, tests Playwright + axe), P2-08 (CSP à nonce), puis P2-12.

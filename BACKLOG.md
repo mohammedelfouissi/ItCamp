@@ -24,20 +24,26 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 
 ## Phase 2 — Identité et sécurité
 
-| ID | Élément | Pts |
-|----|---------|-----|
-| P2-01 | Inscription + vérification email (Mailpit) | 5 |
-| P2-02 | Connexion / déconnexion, sessions Redis + PostgreSQL, cookie `__Host-` | 8 |
-| P2-03 | Gestion des sessions actives, révocation, « tous les appareils » | 3 |
-| P2-04 | Réinitialisation et changement de mot de passe | 5 |
-| P2-05 | RBAC : seeds rôles/permissions, guard global deny-by-default, décorateurs | 8 |
-| P2-06 | MFA TOTP + codes de récupération, réauthentification | 8 |
-| P2-07 | Rate limiting Redis (login, inscription, reset) | 3 |
-| P2-08 | CSRF (Origin + double-submit), CSP web à nonce | 5 |
-| P2-09 | Audit chaîné + consultation admin | 5 |
-| P2-10 | Tests de sécurité : IDOR, élévation, énumération, fixation | 5 |
-| P2-11 | UI : pages connexion, inscription, reset, sessions, MFA ; i18n FR/EN/AR | 8 |
-| P2-12 | Séparation des rôles SQL migrator / app | 3 |
+| ID | Élément | Pts | Statut |
+|----|---------|-----|--------|
+| P2-01 | Inscription + vérification email (Mailpit) | 5 | DONE |
+| P2-02 | Connexion / déconnexion, sessions Redis + PostgreSQL, cookie `__Host-` | 8 | DONE |
+| P2-03 | Gestion des sessions actives, révocation, « tous les appareils » | 3 | DONE |
+| P2-04 | Réinitialisation et changement de mot de passe | 5 | DONE |
+| P2-05 | RBAC : seeds rôles/permissions, guard global deny-by-default, décorateurs | 8 | DONE |
+| P2-06 | MFA TOTP + codes de récupération, réauthentification | 8 | DONE |
+| P2-07 | Rate limiting Redis (login, inscription, reset) | 3 | DONE |
+| P2-08 | CSRF (Origin + double-submit), CSP web à nonce | 5 | DOING (API faite ; CSP à nonce côté web avec l'UI) |
+| P2-09 | Audit chaîné + consultation admin | 5 | DONE (API ; écran admin avec l'UI) |
+| P2-10 | Tests de sécurité : IDOR, élévation, énumération, fixation | 5 | DONE |
+| P2-11 | UI : pages connexion, inscription, reset, sessions, MFA ; i18n FR/EN/AR | 8 | TODO |
+| P2-12 | Séparation des rôles SQL migrator / app | 3 | TODO (reporté : documenté comme risque résiduel) |
+
+## Chaîne logicielle (transverse)
+
+| ID | Élément | Pts | Statut |
+|----|---------|-----|--------|
+| SC-01 | Migrer vers pnpm ≥ 10.26 et activer `minimumReleaseAge`, `trustPolicy: no-downgrade`, `blockExoticSubdeps` ; retirer les exclusions Semgrep correspondantes | 3 | TODO |
 
 ## Phases 3 à 8 (épopées)
 

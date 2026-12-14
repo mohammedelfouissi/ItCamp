@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
+import { AdminModule } from './admin/admin.module';
+import { AuthModule } from './auth/auth.module';
 import { AppConfigModule, APP_CONFIG } from './config/config.module';
 import type { AppConfig } from './config/env.schema';
-import { PrismaService } from './database/prisma.service';
+import { CoreModule } from './core.module';
 import { HealthController } from './health/health.controller';
 import { buildLoggerParams } from './logging/logger.config';
-import { RedisService } from './redis/redis.service';
 
 @Module({
   imports: [
@@ -14,8 +15,10 @@ import { RedisService } from './redis/redis.service';
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => buildLoggerParams(config),
     }),
+    CoreModule,
+    AuthModule,
+    AdminModule,
   ],
   controllers: [HealthController],
-  providers: [PrismaService, RedisService],
 })
 export class AppModule {}
