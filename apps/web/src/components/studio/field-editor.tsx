@@ -285,6 +285,7 @@ export function FieldEditor({
         <label className="flex items-center gap-2 text-sm font-medium">
           <input
             type="checkbox"
+            className="size-6"
             checked={value === true}
             onChange={(e) => onChange(e.target.checked)}
             disabled={disabled}

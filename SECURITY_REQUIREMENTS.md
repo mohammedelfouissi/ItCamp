@@ -129,5 +129,7 @@ l'altération. Identifiant de corrélation propagé (`X-Request-Id`).
 | Élévation de privilèges / mass assignment | SR-AZ-1/4, SR-VAL-1 | Guard deny-by-default, permissions, DTO whitelist, règles d'attribution des rôles | `auth.e2e-spec.ts`, `security.spec.ts` | ✅ Phase 2 | Faible |
 | Compromission d'un compte privilégié | SR-AUTH-6/9 | MFA TOTP obligatoire, anti-rejeu, réauthentification récente | `auth.e2e-spec.ts`, `security.spec.ts` | ✅ Phase 2 | Faible |
 | Altération du journal d'audit | SR-LOG | Trigger append-only + chaînage par hash | `app.e2e-spec.ts`, `security.spec.ts`, `auth.e2e-spec.ts` | ✅ Phase 2 | Faible |
-| Upload malveillant | SR-FILE | Quarantaine + ClamAV | à écrire | Phase 4 | — |
+| Upload malveillant | SR-FILE | Bucket de quarantaine privé, ClamAV avant toute lecture, type réel par octets magiques, liste blanche, tailles max, images ré-encodées sans métadonnées, noms générés, URLs signées ≤ 15 min | `media.e2e-spec.ts`, `media.spec.ts` (Playwright) | ✅ Phase 4 | Faible |
+| SSRF via vidéos externes | SR-SSRF | Aucune requête serveur : URL analysée localement, YouTube/Vimeo seulement, iframe sandbox + `frame-src` | `media.test.ts` (content), `block-renderer.test.tsx`, `media.spec.ts` | ✅ Phase 4 | Faible |
+| Accès aux médias d'autrui | SR-AZ-2 | Propriétaire ou `media:manage` ; lecture via publication en ligne ou relecture ; 404 sinon | `media.e2e-spec.ts` | ✅ Phase 4 | Faible |
 | Prompt injection | SR-AI | Cloisonnement du contexte | à écrire | Phase 7 | — |

@@ -51,7 +51,9 @@ describe('rendu des blocs de contenu', () => {
     // Les blocs médias interrogent l'API au rendu : réponse « pas encore prêt » simulée.
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ code: 'media_not_ready' }), { status: 409 })),
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ code: 'media_not_ready' }), { status: 409 })),
+      ),
     );
     for (const type of BLOCK_TYPES) {
       const block = createBlock(type);
@@ -76,12 +78,13 @@ describe('rendu des blocs de contenu', () => {
   });
 
   it('demande une URL signée pour une image et garde le texte alternatif', async () => {
-    const fetchMock = vi.fn<(input: string) => Promise<Response>>(
-      async () =>
+    const fetchMock = vi.fn<(input: string) => Promise<Response>>(() =>
+      Promise.resolve(
         new Response(
           JSON.stringify({ url: 'http://localhost:8333/itcamp-media/x', width: 10, height: 5 }),
           { status: 200 },
         ),
+      ),
     );
     vi.stubGlobal('fetch', fetchMock);
     const { findByRole } = renderBlocks([

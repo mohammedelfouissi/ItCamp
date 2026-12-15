@@ -558,9 +558,10 @@ export function CourseEditor({
                 <p className="text-muted">{t('noTaxonomy')}</p>
               ) : null}
               {taxonomy.categories.map((c) => (
-                <label key={c.id} className="me-4 inline-flex items-center gap-1">
+                <label key={c.id} className="me-4 inline-flex min-h-8 items-center gap-2">
                   <input
                     type="checkbox"
+                    className="size-6"
                     name="categoryIds"
                     value={c.id}
                     defaultChecked={course.categoryIds.includes(c.id)}
@@ -573,9 +574,10 @@ export function CourseEditor({
               <legend className="font-medium">{tCatalog('tags')}</legend>
               {taxonomy.tags.length === 0 ? <p className="text-muted">{t('noTaxonomy')}</p> : null}
               {taxonomy.tags.map((tag) => (
-                <label key={tag.id} className="me-4 inline-flex items-center gap-1">
+                <label key={tag.id} className="me-4 inline-flex min-h-8 items-center gap-2">
                   <input
                     type="checkbox"
+                    className="size-6"
                     name="tagIds"
                     value={tag.id}
                     defaultChecked={course.tagIds.includes(tag.id)}

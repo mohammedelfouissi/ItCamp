@@ -122,6 +122,12 @@ Probabilité (P) et impact (I) notés 1–3 ; risque = P × I (1–9).
 | XSS stocké via le contenu des cours | 9 | **Mitigé (Phase 3)** : blocs JSON au schéma strict, aucun HTML d'auteur rendu, liens limités à https et chemins internes, KaTeX MathML `trust: false`, CSP à nonce sans `unsafe-eval` ; testé (unitaires + Playwright CSP) | Frontend | Faible |
 | Publication non relue / auto-approbation | 6 | **Mitigé (Phase 3)** : workflow côté serveur, relecteur ≠ propriétaire, publication réservée à `course:publish` (rôle privilégié avec MFA), journal d'audit et historique des statuts en ajout seul ; testé e2e | Backend | Faible |
 | Perte de contenu (écrasement concurrent) | 4 | **Mitigé (Phase 3)** : verrou optimiste (409 `version_conflict`), versions en ajout seul et restauration | Backend | Faible |
+| Upload malveillant (malware, polyglotte, faux type) | 9 | **Mitigé (Phase 4)** : envoi direct dans un bucket de quarantaine privé, ClamAV en premier, type réel par octets magiques, liste blanche sans SVG/HTML/archives, quarantaine + événement de sécurité ; testé e2e (EICAR déguisé en PDF, faux type) et Playwright | Sécurité | Faible (dépend des signatures ClamAV) |
+| Bombe de décompression / fichier hors norme | 6 | **Mitigé (Phase 4)** : tailles max par type signées dans l'URL d'envoi, 50 MP max par image, durée max des vidéos, délais FFmpeg, worker limité en CPU/mémoire, `/tmp` borné | Backend | Faible |
+| Fuite de métadonnées (EXIF/GPS) | 4 | **Mitigé (Phase 4)** : images ré-encodées par FFmpeg sans métadonnées ; testé e2e | Backend | Faible |
+| Injection de commande via FFmpeg | 6 | **Mitigé (Phase 4)** : `spawn` sans shell, arguments fixes, chemins générés par le serveur | Backend | Faible |
+| SSRF via URL de vidéo | 6 | **Mitigé (Phase 4)** : aucune récupération serveur ; YouTube/Vimeo par identifiant validé | Backend | Très faible |
+| Partage de liens de médias | 3 | **Accepté** : URLs signées de 15 min au plus, régénérées à chaque lecture ; pas de DRM | Produit | Faible |
 | T10 énumération | 3 | **Mitigé (Phase 2)** : réponses identiques (inscription, connexion, mot de passe oublié), coût argon2 identique ; temps non mesuré statistiquement | Sécurité | Faible |
 | T17 élévation verticale | 6 | **Mitigé (Phase 2)** : guard deny-by-default, permissions serveur, pas d'auto-attribution, rôles admin réservés au super admin réauthentifié ; testé e2e | Sécurité | Faible |
 | T23 CSRF | 4 | **Mitigé (Phase 2)** : SameSite=Lax, Origin/Sec-Fetch-Site, double-submit signé ; testé e2e | Sécurité | Faible |

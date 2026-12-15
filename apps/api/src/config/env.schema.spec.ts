@@ -66,6 +66,7 @@ describe('validateEnv', () => {
       NODE_ENV: 'production',
       API_CORS_ORIGINS: 'https://itcamp.example, https://admin.itcamp.example',
       WEB_BASE_URL: 'https://itcamp.example',
+      S3_PUBLIC_ENDPOINT: 'https://media.itcamp.example',
     });
     expect(config.API_CORS_ORIGINS).toHaveLength(2);
   });
