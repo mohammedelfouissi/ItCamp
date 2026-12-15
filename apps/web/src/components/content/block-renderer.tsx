@@ -55,7 +55,7 @@ function Block({ block }: { block: ContentBlock }) {
     case 'paragraph':
       return <InlineParagraphs text={block.text} />;
     case 'heading': {
-      const Tag = `h${block.level}`;
+      const Tag: 'h2' | 'h3' | 'h4' = `h${block.level}`;
       const size = { 2: 'text-2xl', 3: 'text-xl', 4: 'text-lg' }[block.level];
       return (
         <Tag className={`${size} pt-2 font-bold tracking-tight`}>

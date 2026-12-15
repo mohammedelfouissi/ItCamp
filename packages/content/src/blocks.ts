@@ -1,4 +1,8 @@
 import { z } from 'zod';
+
+// Ces schémas sont aussi évalués dans le navigateur, sous une CSP sans 'unsafe-eval' : on désactive la
+// compilation JIT de Zod (qui sonde `new Function` et déclencherait une violation CSP).
+z.config({ jitless: true });
 import { isSafeHref } from './inline.js';
 
 /**

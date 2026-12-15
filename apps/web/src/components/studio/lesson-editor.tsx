@@ -35,7 +35,8 @@ export function prepareBlocks(blocks: ContentBlock[]): ContentBlock[] {
     const out: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(block)) {
       if (LIST_KEYS.has(key) && Array.isArray(value))
-        out[key] = (value as string[]).filter((v) => v.trim() !== '');
+        // `items` contient des objets pour les blocs faq et timeline : seuls les éléments texte vides sont retirés.
+        out[key] = (value as unknown[]).filter((v) => typeof v !== 'string' || v.trim() !== '');
       else if (key === 'rows' && Array.isArray(value))
         out[key] = (value as string[][]).filter((row) => row.some((c) => c.trim() !== ''));
       else if (

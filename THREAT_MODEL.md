@@ -118,7 +118,10 @@ Probabilité (P) et impact (I) notés 1–3 ; risque = P × I (1–9).
 | T03 fixation de session | 3 | **Mitigé (Phase 2)** : rotation à la connexion, après MFA et après changement de mot de passe ; testé e2e | Sécurité | Faible |
 | T06 mass assignment | 6 | **Mitigé (Phase 2)** : DTO whitelist + forbidNonWhitelisted ; test e2e (`roles` refusé) | Backend | Faible |
 | T07 / T08 audit | 3–4 | **Mitigé (Phase 2)** : trigger append-only + chaînage par hash, acteur/IP/request-id, vérification via l'admin ; séparation des rôles SQL encore à faire (P2-12) | DevSecOps | Faible |
-| T09 IDOR/BOLA | 9 | **Mitigé pour les sessions (Phase 2)** ; à appliquer et tester sur chaque nouvelle ressource (Phases 3+) | Backend | Faible si tests systématiques |
+| T09 IDOR/BOLA | 9 | **Mitigé (Phases 2–3)** : sessions, et cours/leçons/versions (un formateur ne voit ni ne modifie le cours d'un autre : 404) ; testé e2e ; à tester sur chaque nouvelle ressource | Backend | Faible si tests systématiques |
+| XSS stocké via le contenu des cours | 9 | **Mitigé (Phase 3)** : blocs JSON au schéma strict, aucun HTML d'auteur rendu, liens limités à https et chemins internes, KaTeX MathML `trust: false`, CSP à nonce sans `unsafe-eval` ; testé (unitaires + Playwright CSP) | Frontend | Faible |
+| Publication non relue / auto-approbation | 6 | **Mitigé (Phase 3)** : workflow côté serveur, relecteur ≠ propriétaire, publication réservée à `course:publish` (rôle privilégié avec MFA), journal d'audit et historique des statuts en ajout seul ; testé e2e | Backend | Faible |
+| Perte de contenu (écrasement concurrent) | 4 | **Mitigé (Phase 3)** : verrou optimiste (409 `version_conflict`), versions en ajout seul et restauration | Backend | Faible |
 | T10 énumération | 3 | **Mitigé (Phase 2)** : réponses identiques (inscription, connexion, mot de passe oublié), coût argon2 identique ; temps non mesuré statistiquement | Sécurité | Faible |
 | T17 élévation verticale | 6 | **Mitigé (Phase 2)** : guard deny-by-default, permissions serveur, pas d'auto-attribution, rôles admin réservés au super admin réauthentifié ; testé e2e | Sécurité | Faible |
 | T23 CSRF | 4 | **Mitigé (Phase 2)** : SameSite=Lax, Origin/Sec-Fetch-Site, double-submit signé ; testé e2e | Sécurité | Faible |

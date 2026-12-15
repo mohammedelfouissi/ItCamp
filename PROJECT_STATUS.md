@@ -5,41 +5,49 @@ réellement observés ; rien n'est extrapolé.
 
 ## Phase actuelle
 
-**Phase 3 — Catalogue et contenus : EN COURS, mise en pause le 2026-12-15 à la demande de l'utilisateur.**
-Branche `feat/phase-3-catalog` (partie de `feat/phase-2-identity`). Phase 2 terminée sur `feat/phase-2-identity`
-(PR vers `main` à ouvrir par l'utilisateur, la CI GitHub s'exécutera alors).
+**Phase 3 — Catalogue et contenus : TERMINÉE (2026-12-15)** sur la branche `feat/phase-3-catalog`, qui inclut la
+Phase 2 (`feat/phase-2-identity`, PR vers `main` à ouvrir par l'utilisateur). Aucune PR Phase 3 ouverte : à faire
+sur demande.
 
-### Point exact de reprise (Phase 3)
+### Correctif CI (Phase 2, commit c18d9af)
+Le job « Lint, typecheck, tests, build » échouait sur GitHub à l'étape Playwright : les tests e2e de l'API,
+lancés juste avant contre le même Redis et depuis 127.0.0.1, épuisaient la limite de connexions par IP (20 / 15 min)
+et la connexion du test web recevait 429. Reproduit en local dans l'ordre de la CI (1 échec), corrigé en relevant
+`RATE_LIMIT_LOGIN_PER_IP` pour le seul serveur API lancé par Playwright (limite par compte inchangée), puis 8/8.
+Le job « Images Docker + Trivy + SBOM » apparaissait « skipped » car il dépend (`needs: quality`) du job en échec.
 
-Fait et vérifié :
-- `packages/content` (`@itcamp/content`) : 30 types de blocs validés par Zod (champs inconnus refusés), texte en
-  ligne sans HTML (liens https ou internes uniquement), import/export Markdown, règles de transition de statut
-  (relecture à quatre yeux), slug. `pnpm --filter @itcamp/content test` → **10 tests passés**.
-- Base : migrations `phase3_catalog`, `append_only_author_nullable` (sans effet, conservée car déjà appliquée
-  localement), `append_only_allow_author_null`, `course_withdrawn_at`. Contraintes CHECK (slugs, durées, contenu
-  tableau), triggers « ajout seul » sur `content_versions`, `course_publications`, `course_status_changes`.
-- API (`apps/api/src/courses`) : atelier `/authoring/*` (cours, modules, leçons, structure, verrou optimiste,
-  historique et restauration, transitions, export JSON/Markdown), catalogue `/catalog/*` (instantanés publiés
-  uniquement ; contenu des leçons réservé à `course:read`), administration `/admin/{domains,categories,tags,paths}`
-  (`category:manage`, auditée). Helpers e2e factorisés dans `apps/api/test/support.ts`.
-  `pnpm --filter @itcamp/api test:e2e` → **33 tests passés** (21 Phase 1–2 + 12 Phase 3 : IDOR, validation des
-  blocs, conflits 409, verrouillage en relecture, auto-approbation refusée, isolement brouillon/publié, slug figé,
-  restauration, trigger ajout seul, programmation, archivage, taxonomie).
-- Web : pages `/catalog`, `/catalog/[slug]`, `/catalog/[slug]/[lesson]`, `/paths`, `/paths/[slug]`, `/studio`,
-  `/studio/courses/[id]`, `/studio/lessons/[id]` (éditeur par blocs : sauvegarde auto, annuler/rétablir, aperçu,
-  historique, import/export Markdown, glisser-déposer et boutons clavier), `/admin/catalog` ; traductions FR/EN/AR
-  complètes (clés identiques vérifiées). `pnpm lint` et `pnpm typecheck` web : 0 erreur ; tests unitaires web : 19.
+### Phase 3 — livré
+- `packages/content` (`@itcamp/content`) : 30 types de blocs (schémas Zod stricts, partagés API/web), texte en ligne
+  sans HTML, import/export Markdown, règles de workflow, slugs. Zod en mode `jitless` (CSP sans `unsafe-eval`).
+- Base : domaines, catégories, tags, cours, modules, leçons (contenu JSONB), versions, publications (instantanés),
+  historique des statuts, parcours. Voir DATABASE_DESIGN §3.1.
+- API : `/authoring/*` (atelier), `/catalog/*` (public, instantanés publiés uniquement), `/admin/*` taxonomie.
+  Workflow à quatre yeux, publication immédiate ou programmée, archivage, verrou optimiste, restauration, export.
+- Web : catalogue, fiche de cours, lecture de leçon, parcours, atelier, éditeur par blocs (ADR-0009),
+  administration du catalogue, FR/EN/AR (RTL).
+- Docker : `packages/content` copié et construit dans les images API et web.
 
-Reste à faire (dans cet ordre) :
-1. `pnpm build` complet puis vérification dans le navigateur (parcours formateur → relecteur → publieur →
-   apprenant, RTL arabe, absence de violation CSP, rendu MathML des formules).
-2. Tests Playwright + axe des pages Phase 3 ; tests unitaires web de `prepareBlocks` et du rendu des blocs.
-3. Dockerfiles API et web : copier `packages/content` (actuellement absent des images) et revalider `docker compose`.
-4. Semgrep/Gitleaks (le rendu MathML utilise `dangerouslySetInnerHTML` sur la sortie KaTeX `trust: false` :
-   exclusion à justifier), `pnpm audit`.
-5. Documentation : ADR « éditeur par blocs maison plutôt que Tiptap » (raison : schéma strict sans HTML, accessibilité
-   clavier ; à valider avec l'utilisateur), BACKLOG Phase 3, registre des risques, matrice de traçabilité.
-6. Commit final, push, puis PR sur demande.
+### Résultats mesurés (2026-12-15, Windows 10, Node 26.15.0)
+| Commande | Résultat |
+|---|---|
+| `pnpm format:check` / `pnpm lint` / `pnpm typecheck` | OK (0 erreur) |
+| `pnpm test` | content 10, API 33, web 24 tests passés |
+| `pnpm --filter @itcamp/api test:e2e` | 33 passés (21 Phases 1–2 + 12 Phase 3) |
+| `pnpm build` | OK (4 tâches) |
+| `pnpm --filter @itcamp/web test:e2e` (Playwright + axe, Chrome) | 10 passés, dont le parcours éditorial complet formateur → relecteur → admin (MFA activée via l'UI) → catalogue → lecture, FR et AR, sans violation CSP ni axe WCAG 2.2 AA |
+| `docker compose up --build -d` | OK ; migrate exit 0 ; api healthy ; `/fr/catalog` 200 ; `/api/v1/catalog/courses` 200 |
+| Semgrep (règles de la CI) | 0 alerte dans le code (seules les 3 règles pnpm déjà exclues, voir SC-01) |
+| Gitleaks | historique git : aucune fuite ; répertoire : seulement `.env` et `.next/` locaux, ignorés par git |
+| `pnpm audit --prod` | 0 vulnérabilité (KaTeX 0.16 → 0.19.1, avis bas GHSA-238p-pmpm-9mq7 corrigé) |
+
+Bugs trouvés par les nouveaux tests et corrigés : `prepareBlocks` plantait sur les blocs FAQ et chronologie
+(éléments objets) ; Zod 4 déclenchait une violation CSP `script-src eval` dans l'atelier.
+
+### Reste ouvert
+- P3-09 visibilités PRIVATE/RESTRICTED (Phase 5), P3-10 recherche plein texte, P3-11 compétences/prérequis/roadmaps.
+- ADR-0009 (éditeur maison au lieu de Tiptap) à valider par l'utilisateur.
+- CI GitHub de la Phase 3 non encore observée (s'exécutera à l'ouverture d'une PR).
+- Prochaine phase : Phase 4 (médias) selon ROADMAP.md.
 
 ## Phase 2 — ce qui est livré (API)
 

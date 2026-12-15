@@ -15,5 +15,7 @@ export default defineConfig({
     environment: 'happy-dom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./vitest.setup.ts'],
+    // next-intl importe `next/navigation` sans extension (ESM) : le faire transformer par Vite pour le résoudre.
+    server: { deps: { inline: ['next-intl'] } },
   },
 });

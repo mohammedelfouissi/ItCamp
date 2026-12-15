@@ -105,6 +105,23 @@ Contraintes clés :
 - `roadmap_edges` : `CHECK (from_node_id <> to_node_id)` ; l'absence de cycles est vérifiée côté service (tri topologique) car non exprimable en contrainte SQL simple.
 - `content_blocks.data` JSONB validé par un schéma Zod par `type` avant écriture ; `content_versions.snapshot` conserve l'état complet d'une leçon.
 
+### 3.1 Implémentation Phase 3 (écarts par rapport au modèle cible)
+- Le contenu d'une leçon est stocké dans `lessons.content` (JSONB, tableau de blocs, `CHECK jsonb_typeof = 'array'`)
+  plutôt que dans une table `content_blocks` : une leçon se lit et s'enregistre d'un bloc, avec verrou optimiste
+  (`lessons.version`) ; la validation est faite par `@itcamp/content` (ADR-0009).
+- `content_versions` (une ligne par enregistrement), `course_publications` (instantané JSON complet du cours,
+  `live_from` pour la programmation) et `course_status_changes` sont en **ajout seul** : trigger
+  `itcamp_append_only(colonne)` qui n'autorise que la mise à NULL de l'auteur (suppression de compte, RGPD).
+- Les apprenants ne lisent que `course_publications.snapshot` (dernière publication avec `live_from <= now()`) :
+  modifier un cours publié ne change rien pour eux avant une nouvelle publication.
+- `courses.version` pour le verrou optimiste ; `courses.withdrawn_at` pour l'archivage.
+- Réordonnancement : positions UNIQUE non différables ; le service passe par des positions temporaires négatives
+  dans la transaction.
+- `course_instructors`, `skills`, `prerequisites`, `roadmap_*` ne sont pas encore créés (P3-11) ; un cours a un
+  propriétaire unique (`courses.owner_id`).
+- La migration `20261215003000_append_only_author_nullable` est sans effet (recrée les mêmes triggers) ; elle est
+  conservée car déjà appliquée, et corrigée par `20261215003500_append_only_allow_author_null`.
+
 ## 4. ERD — Médias (Phase 4)
 
 `media_assets` (fichier logique, propriétaire, type, statut, clé objet, taille, sha256) → `video_assets` (1–1) →
