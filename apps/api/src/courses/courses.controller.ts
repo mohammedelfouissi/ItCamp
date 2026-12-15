@@ -47,7 +47,22 @@ import {
 import { TaxonomyService } from './taxonomy.service';
 
 const uuid = () => new ParseUUIDPipe({ version: '4' });
-const SLUG_PARAM = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/**
+ * Slug d'URL (`a-z`, `0-9`, tirets simples, 80 caractères au plus), vérifié en un seul passage sans
+ * expression régulière : coût linéaire et borné quelle que soit l'entrée (pas de risque ReDoS).
+ */
+export function isSlugParam(value: string): boolean {
+  if (value.length === 0 || value.length > 80) return false;
+  let previousDash = true;
+  for (const char of value) {
+    const dash = char === '-';
+    if (dash ? previousDash : !((char >= 'a' && char <= 'z') || (char >= '0' && char <= '9'))) {
+      return false;
+    }
+    previousDash = dash;
+  }
+  return !previousDash;
+}
 
 /** Catalogue public : instantanés publiés uniquement. */
 @ApiTags('catalog')
@@ -64,7 +79,7 @@ export class CatalogController {
   @Public()
   @Get('courses/:slug')
   course(@Param('slug') slug: string) {
-    if (!SLUG_PARAM.test(slug)) throw notFound();
+    if (!isSlugParam(slug)) throw notFound();
     return this.catalog.course(slug);
   }
 
@@ -72,7 +87,7 @@ export class CatalogController {
   @Get('courses/:slug/lessons/:lesson')
   @RequirePermissions('course:read')
   lesson(@Param('slug') slug: string, @Param('lesson') lesson: string) {
-    if (!SLUG_PARAM.test(slug) || !SLUG_PARAM.test(lesson)) throw notFound();
+    if (!isSlugParam(slug) || !isSlugParam(lesson)) throw notFound();
     return this.catalog.lesson(slug, lesson);
   }
 
@@ -91,7 +106,7 @@ export class CatalogController {
   @Public()
   @Get('paths/:slug')
   path(@Param('slug') slug: string) {
-    if (!SLUG_PARAM.test(slug)) throw notFound();
+    if (!isSlugParam(slug)) throw notFound();
     return this.catalog.path(slug);
   }
 }
