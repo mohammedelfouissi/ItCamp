@@ -110,7 +110,13 @@ export function blocksToMarkdown(blocks: readonly ContentBlock[], title?: string
 /** Fabrique d'identifiants de blocs (injectable pour les tests). */
 export type IdFactory = () => string;
 
-const defaultId: IdFactory = () => `b${Math.random().toString(36).slice(2, 12)}`;
+const defaultId: IdFactory = () => {
+  // Source aléatoire cryptographique (Web Crypto, disponible dans Node et les navigateurs).
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(8));
+  return `b${Array.from(bytes, (b) => b.toString(36).padStart(2, '0'))
+    .join('')
+    .slice(0, 12)}`;
+};
 
 export function markdownToBlocks(markdown: string, newId: IdFactory = defaultId): ContentBlock[] {
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
