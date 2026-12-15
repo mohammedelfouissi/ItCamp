@@ -50,3 +50,17 @@ export async function getSession(): Promise<SessionState> {
   if (body.code === 'mfa_enrollment_required') return { status: 'mfa_enrollment_required' };
   return { status: 'anonymous' };
 }
+
+export type ServerResult<T> = { ok: true; data: T } | { ok: false; status: number };
+
+/** Lecture JSON côté serveur ; une API injoignable est traitée comme une erreur 503, jamais ignorée. */
+export async function serverApiJson<T>(path: string): Promise<ServerResult<T>> {
+  let response: Response;
+  try {
+    response = await serverApiFetch(path);
+  } catch {
+    return { ok: false, status: 503 };
+  }
+  if (!response.ok) return { ok: false, status: response.status };
+  return { ok: true, data: (await response.json()) as T };
+}

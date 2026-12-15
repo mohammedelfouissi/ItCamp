@@ -5,12 +5,41 @@ réellement observés ; rien n'est extrapolé.
 
 ## Phase actuelle
 
-**Phase 2 — Identité et sécurité : terminée** (branche `feat/phase-2-identity`), sauf P2-12 (séparation des
-rôles SQL), reportée et suivie comme risque résiduel.
+**Phase 3 — Catalogue et contenus : EN COURS, mise en pause le 2026-12-15 à la demande de l'utilisateur.**
+Branche `feat/phase-3-catalog` (partie de `feat/phase-2-identity`). Phase 2 terminée sur `feat/phase-2-identity`
+(PR vers `main` à ouvrir par l'utilisateur, la CI GitHub s'exécutera alors).
 
-Phase 1 : terminée. Sur `main` (commit `6680811`), le job CI « Lint, typecheck, tests, build » **a réussi sur
-GitHub** ; les jobs Semgrep et Trivy ont échoué et sont corrigés sur la branche Phase 2 (voir « Problèmes
-rencontrés », points 7 et 8). La CI de la branche ne s'exécutera qu'à l'ouverture d'une PR ou au merge.
+### Point exact de reprise (Phase 3)
+
+Fait et vérifié :
+- `packages/content` (`@itcamp/content`) : 30 types de blocs validés par Zod (champs inconnus refusés), texte en
+  ligne sans HTML (liens https ou internes uniquement), import/export Markdown, règles de transition de statut
+  (relecture à quatre yeux), slug. `pnpm --filter @itcamp/content test` → **10 tests passés**.
+- Base : migrations `phase3_catalog`, `append_only_author_nullable` (sans effet, conservée car déjà appliquée
+  localement), `append_only_allow_author_null`, `course_withdrawn_at`. Contraintes CHECK (slugs, durées, contenu
+  tableau), triggers « ajout seul » sur `content_versions`, `course_publications`, `course_status_changes`.
+- API (`apps/api/src/courses`) : atelier `/authoring/*` (cours, modules, leçons, structure, verrou optimiste,
+  historique et restauration, transitions, export JSON/Markdown), catalogue `/catalog/*` (instantanés publiés
+  uniquement ; contenu des leçons réservé à `course:read`), administration `/admin/{domains,categories,tags,paths}`
+  (`category:manage`, auditée). Helpers e2e factorisés dans `apps/api/test/support.ts`.
+  `pnpm --filter @itcamp/api test:e2e` → **33 tests passés** (21 Phase 1–2 + 12 Phase 3 : IDOR, validation des
+  blocs, conflits 409, verrouillage en relecture, auto-approbation refusée, isolement brouillon/publié, slug figé,
+  restauration, trigger ajout seul, programmation, archivage, taxonomie).
+- Web : pages `/catalog`, `/catalog/[slug]`, `/catalog/[slug]/[lesson]`, `/paths`, `/paths/[slug]`, `/studio`,
+  `/studio/courses/[id]`, `/studio/lessons/[id]` (éditeur par blocs : sauvegarde auto, annuler/rétablir, aperçu,
+  historique, import/export Markdown, glisser-déposer et boutons clavier), `/admin/catalog` ; traductions FR/EN/AR
+  complètes (clés identiques vérifiées). `pnpm lint` et `pnpm typecheck` web : 0 erreur ; tests unitaires web : 19.
+
+Reste à faire (dans cet ordre) :
+1. `pnpm build` complet puis vérification dans le navigateur (parcours formateur → relecteur → publieur →
+   apprenant, RTL arabe, absence de violation CSP, rendu MathML des formules).
+2. Tests Playwright + axe des pages Phase 3 ; tests unitaires web de `prepareBlocks` et du rendu des blocs.
+3. Dockerfiles API et web : copier `packages/content` (actuellement absent des images) et revalider `docker compose`.
+4. Semgrep/Gitleaks (le rendu MathML utilise `dangerouslySetInnerHTML` sur la sortie KaTeX `trust: false` :
+   exclusion à justifier), `pnpm audit`.
+5. Documentation : ADR « éditeur par blocs maison plutôt que Tiptap » (raison : schéma strict sans HTML, accessibilité
+   clavier ; à valider avec l'utilisateur), BACKLOG Phase 3, registre des risques, matrice de traçabilité.
+6. Commit final, push, puis PR sur demande.
 
 ## Phase 2 — ce qui est livré (API)
 

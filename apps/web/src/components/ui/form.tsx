@@ -147,6 +147,22 @@ const KNOWN_CODES = new Set([
   'self_role_change',
   'last_super_admin',
   'mfa_enrollment_required',
+  'version_conflict',
+  'course_locked',
+  'slug_taken',
+  'slug_locked',
+  'invalid_slug',
+  'forbidden_transition',
+  'course_empty',
+  'invalid_publish_at',
+  'invalid_content',
+  'invalid_structure',
+  'invalid_reference',
+  'in_use',
+  'invalid_parent',
+  'limit_reached',
+  'duplicate_course',
+  'not_found',
 ]);
 
 /** Traduit une erreur d'API en message lisible ; aucun détail technique n'est affiché. */

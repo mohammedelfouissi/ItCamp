@@ -13,6 +13,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@itcamp/content": "workspace:^",
+    "katex": "^0.16.22",
     "lucide-react": "^1.91.0",
     "next": "^16.5.1",
     "next-intl": "^4.17.3",

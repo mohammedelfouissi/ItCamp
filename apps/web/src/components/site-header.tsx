@@ -11,6 +11,9 @@ export async function SiteHeader({ session }: { session: SessionState }) {
   const [t, tCommon] = await Promise.all([getTranslations('Nav'), getTranslations('Common')]);
   const user = session.status === 'authenticated' ? session.user : null;
   const canAdmin = user?.permissions.includes('user:read') ?? false;
+  const canStudio = ['course:create', 'course:review', 'course:publish'].some(
+    (p) => user?.permissions.includes(p) ?? false,
+  );
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
@@ -21,6 +24,18 @@ export async function SiteHeader({ session }: { session: SessionState }) {
         <div className="flex flex-wrap items-center gap-3">
           <nav aria-label={t('main')}>
             <ul className="flex flex-wrap items-center gap-1">
+              <li>
+                <Link href="/catalog" className={NAV_LINK}>
+                  {t('catalog')}
+                </Link>
+              </li>
+              {canStudio ? (
+                <li>
+                  <Link href="/studio" className={NAV_LINK}>
+                    {t('studio')}
+                  </Link>
+                </li>
+              ) : null}
               {user ? (
                 <>
                   <li>

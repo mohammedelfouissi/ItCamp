@@ -21,6 +21,7 @@ const FORWARDED_REQUEST_HEADERS = [
 
 const FORWARDED_RESPONSE_HEADERS = [
   'cache-control',
+  'content-disposition',
   'content-language',
   'content-type',
   'retry-after',

@@ -16,6 +16,7 @@
     "grant-role": "node --env-file-if-exists=../../.env dist/cli/grant-role.js"
   },
   "dependencies": {
+    "@itcamp/content": "workspace:^",
     "@itcamp/database": "workspace:^",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",

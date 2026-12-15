@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AuditPanel, UsersPanel } from '@/components/admin/admin-panels';
+import { Link } from '@/i18n/navigation';
 import { requireUser, resolveLocale } from '@/lib/page-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +17,13 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
   return (
     <main id="main" className="mx-auto max-w-6xl space-y-6 px-4 py-12 sm:px-6">
       <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
+      {user.permissions.includes('category:manage') ? (
+        <p>
+          <Link href="/admin/catalog" className="text-primary underline">
+            {t('catalogLink')}
+          </Link>
+        </p>
+      ) : null}
       {canReadUsers ? (
         <UsersPanel
           currentUserId={user.id}
