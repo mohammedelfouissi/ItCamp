@@ -7,6 +7,7 @@ import {
   type CourseStatus,
 } from '@itcamp/content';
 import { useTranslations } from 'next-intl';
+import { CourseAccess } from './course-access';
 import { type FormEvent, useState } from 'react';
 import { Alert, Button, Field, useErrorMessage } from '@/components/ui/form';
 import { Link } from '@/i18n/navigation';
@@ -594,6 +595,9 @@ export function CourseEditor({
           </fieldset>
         </form>
       </Section>
+      {course.canEdit && (course.visibility === 'RESTRICTED' || course.visibility === 'PRIVATE') ? (
+        <CourseAccess courseId={course.id} />
+      ) : null}
     </div>
   );
 }

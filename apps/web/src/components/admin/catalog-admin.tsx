@@ -6,6 +6,7 @@ import { type FormEvent, useState } from 'react';
 import { Alert, Button, Field, useErrorMessage } from '@/components/ui/form';
 import type { AuthoringCourseRow, Taxonomy } from '@/lib/catalog-types';
 import { apiRequest, formText, type ApiResult } from '@/lib/client-api';
+import { RoadmapEditor, type RoadmapData } from './roadmap-editor';
 
 interface PathRow {
   id: string;
@@ -15,6 +16,7 @@ interface PathRow {
   domainId: string | null;
   isPublished: boolean;
   courseIds: string[];
+  roadmap: RoadmapData;
 }
 
 type Kind = 'domains' | 'categories' | 'tags';
@@ -288,6 +290,17 @@ export function CatalogAdmin({
                       ))}
                   </select>
                 </label>
+                <details className="rounded-md border border-border p-2">
+                  <summary className="cursor-pointer text-sm font-medium">{t('roadmap')}</summary>
+                  <div className="pt-3">
+                    <RoadmapEditor
+                      key={`${path.courseIds.join(',')}|${path.roadmap.edges.length}`}
+                      pathId={path.id}
+                      roadmap={path.roadmap}
+                      onSaved={reload}
+                    />
+                  </div>
+                </details>
               </li>
             );
           })}

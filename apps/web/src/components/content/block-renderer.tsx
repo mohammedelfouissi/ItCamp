@@ -60,7 +60,10 @@ function Block({ block }: { block: ContentBlock }) {
       const Tag: 'h2' | 'h3' | 'h4' = `h${block.level}`;
       const size = { 2: 'text-2xl', 3: 'text-xl', 4: 'text-lg' }[block.level];
       return (
-        <Tag className={`${size} pt-2 font-bold tracking-tight`}>
+        <Tag
+          id={`block-${block.id}`}
+          className={`${size} scroll-mt-4 pt-2 font-bold tracking-tight`}
+        >
           <InlineText text={block.text} />
         </Tag>
       );

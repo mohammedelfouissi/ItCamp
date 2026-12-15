@@ -1,6 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { generate } from 'otplib';
-import { expectAccessible, grantRole, signIn, signUp, watchCsp } from './helpers';
+import { enrollMfa, expectAccessible, grantRole, signIn, signUp, watchCsp } from './helpers';
 
 /**
  * Phase 3 de bout en bout dans le navigateur : un formateur crée et rédige un cours, un relecteur tiers
@@ -8,20 +7,6 @@ import { expectAccessible, grantRole, signIn, signUp, watchCsp } from './helpers
  * l'outil d'administration en ligne de commande (`grant-role`), comme en exploitation.
  */
 const RUN = Date.now().toString(36);
-/** Rôle privilégié : activation de la MFA depuis « Mon compte », code TOTP calculé à partir de la clé affichée. */
-async function enrollMfa(page: Page) {
-  await page.goto('/fr/account');
-  await page.getByRole('button', { name: 'Configurer' }).click();
-  const key = page.getByText('Clé de configuration').locator('xpath=following-sibling::p[1]');
-  const secret = (await key.innerText()).replace(/\s/g, '');
-  await page.getByLabel('Code à 6 chiffres').fill(await generate({ secret }));
-  await page.getByRole('button', { name: 'Activer' }).click();
-  await page
-    .getByRole('button', { name: 'J’ai enregistré mes codes' })
-    .or(page.getByRole('button', { name: "J'ai enregistré mes codes" }))
-    .click();
-}
-
 async function signOut(page: Page) {
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await expect(page).toHaveURL(/\/fr\/login$/);
