@@ -5,14 +5,12 @@ réellement observés ; rien n'est extrapolé.
 
 ## Phase actuelle
 
-**Phase 2 — Identité et sécurité : API terminée et testée** (branche `feat/phase-2-identity`).
-Reste pour clore la phase : l'interface web d'authentification (P2-11), la CSP à nonce côté web (P2-08)
-et la séparation des rôles SQL (P2-12, reportée).
+**Phase 2 — Identité et sécurité : terminée** (branche `feat/phase-2-identity`), sauf P2-12 (séparation des
+rôles SQL), reportée et suivie comme risque résiduel.
 
-Phase 1 : terminée. Le dépôt est publié sur GitHub (`mohammedelfouissi/ItCamp`) ; sur le commit `6680811`,
-le job CI « Lint, typecheck, tests, build » **a réussi sur GitHub**. Deux jobs ont échoué et sont corrigés
-sur la branche Phase 2 : Trivy (version d'action `0.33.1` inexistante, le tag réel est `v0.33.1`) et Semgrep
-(voir « Problèmes rencontrés », points 7 et 8).
+Phase 1 : terminée. Sur `main` (commit `6680811`), le job CI « Lint, typecheck, tests, build » **a réussi sur
+GitHub** ; les jobs Semgrep et Trivy ont échoué et sont corrigés sur la branche Phase 2 (voir « Problèmes
+rencontrés », points 7 et 8). La CI de la branche ne s'exécutera qu'à l'ouverture d'une PR ou au merge.
 
 ## Phase 2 — ce qui est livré (API)
 
@@ -33,14 +31,25 @@ sur la branche Phase 2 : Trivy (version d'action `0.33.1` inexistante, le tag r�
 
 Migrations ajoutées : `*_auth_tokens_mfa`, `20261214230307_session_authenticated_at`.
 
+## Phase 2 — ce qui est livré (web)
+
+| Élément | Détail vérifié |
+|---------|----------------|
+| Proxy même origine `/api/v1` | route Next.js qui ne relaie qu'une liste blanche d'en-têtes (dont chaque `Set-Cookie`), refuse la traversée de chemin, limite le corps à 1 MiB ; le navigateur n'appelle jamais l'API directement |
+| Pages | connexion, inscription (avec renvoi de l'email), vérification de l'email (confirmation par clic : un scanner de liens ne valide rien), mot de passe oublié, réinitialisation, second facteur (code ou code de récupération) |
+| Mon compte | profil, MFA (QR code généré localement, clé manuelle, codes de récupération affichés une fois, régénération et désactivation avec réauthentification), changement de mot de passe, sessions actives (fermeture unitaire, « déconnecter les autres appareils ») |
+| Administration | liste des utilisateurs, ajout/retrait de rôles (réauthentification demandée si l'API l'exige), journal d'audit et vérification d'intégrité ; l'affichage suit les permissions, l'API décide |
+| Session côté serveur | l'état (connecté, MFA en attente, anonyme) est toujours demandé à l'API ; redirections serveur |
+| CSP à nonce (P2-08) | nonce par requête, `script-src 'self' 'nonce-…' 'strict-dynamic'`, `connect-src 'self'`, `frame-ancestors 'none'`, `upgrade-insecure-requests` en HTTPS ; CSP `default-src 'none'` sur le proxy API |
+| i18n | FR / EN / AR (RTL), messages d'erreur traduits par code, aucun détail technique affiché |
+
 ## Fonctionnalités en cours
 
-- P2-11 : pages web (connexion, inscription, vérification, mot de passe oublié, sessions, MFA) en FR/EN/AR.
-- P2-08 : CSP à nonce dans `apps/web`.
+Aucune.
 
 ## Fonctionnalités restantes
 
-P2-12 (rôles SQL séparés), puis Phases 3 à 8 (voir [BACKLOG.md](BACKLOG.md)).
+P2-12 (rôles SQL séparés), SC-01 (pnpm ≥ 10), puis Phases 3 à 8 (voir [BACKLOG.md](BACKLOG.md)).
 
 ## Décisions techniques (résumé)
 
@@ -94,6 +103,15 @@ réinitialisation (jeton unique, sessions révoquées, ancien mot de passe refus
 refusé, rotation de session, code de récupération à usage unique) ; admin sans MFA bloqué
 (`mfa_enrollment_required`), escalade vers `super_admin` et auto-modification refusées, chaîne d'audit valide.
 
+### Phase 2 — web (2026-12-14, Node 26.15.0, Chrome installé via Playwright `channel: chrome`)
+
+| Suite | Résultat |
+|-------|----------|
+| `pnpm lint` / `pnpm typecheck` (web) | ✅ 0 erreur |
+| Web — tests unitaires Vitest | ✅ 4 fichiers, **19 tests passés** (dont proxy : traversée de chemin, filtrage des en-têtes, Set-Cookie multiples ; CSP ; lecture du jeton CSRF) |
+| Web — Playwright + axe | ✅ **8 tests passés** : 5 pages sans violation axe (WCAG 2.0/2.1/2.2 A et AA) ni violation CSP, page arabe en RTL, redirection d'un anonyme, parcours complet inscription → email Mailpit → vérification → erreur de connexion → connexion → compte (cookie de session HttpOnly, illisible en JavaScript, page accessible) → déconnexion |
+| Vérification manuelle dans le navigateur | ✅ inscription, vérification, connexion, activation MFA par QR code, connexion avec un code de récupération, page compte en arabe, administration (attribution de rôle, chaîne d'audit « intègre : 70 entrées »), aucune violation CSP en console |
+
 ### Phase 1 (2026-12-14, Node 22.21.0, puis revalidé sous Node 26.15.0)
 
 | Suite | Résultat |
@@ -113,7 +131,13 @@ Couverture : non mesurée (`pnpm --filter @itcamp/api test:cov` disponible ; seu
 
 ## Docker
 
-Résultat de `docker compose up --build -d` (2026-12-14) : code de sortie 0.
+Phase 2 (2026-12-15) : `docker compose up --build -d` → code de sortie 0. `migrate` : Exited (0), `api` :
+healthy, `web` : démarré ; via le proxy web, `GET /api/v1/health/ready` → `{"status":"ok",...}` ; CSP à nonce
+présente ; `api` et `web` en UID 1000. **La suite Playwright + axe (8 tests) passe contre ces conteneurs.**
+Compose complété : `MFA_ENCRYPTION_KEY` (obligatoire), `WEB_BASE_URL`, SMTP vers Mailpit, `TRUST_PROXY=true`
+(le web est le seul intermédiaire de l'API).
+
+Phase 1 : Résultat de `docker compose up --build -d` (2026-12-14) : code de sortie 0.
 
 | Service | État observé |
 |---------|--------------|
@@ -149,8 +173,8 @@ Gitleaks (exécuté localement en mode dossier) : 16 détections, **toutes dans 
 
 | Risque | Niveau | Traitement |
 |--------|--------|------------|
-| Interface web d'authentification absente (l'API est utilisable, pas encore l'UI) | Moyen | P2-11 |
-| CSP du frontend partielle (pas de `script-src` à nonce) | Moyen | P2-08 |
+| `style-src 'unsafe-inline'` dans la CSP web | Faible | requis par React/next-font ; scripts strictement à nonce |
+| Limite par IP contournable si l'API est exposée hors du proxy web (`TRUST_PROXY`) | Faible | n'exposer l'API qu'au proxy ; la limite par compte reste effective |
 | Un seul compte PostgreSQL (pas de séparation migrator/app) | Moyen | P2-12 ; le trigger protège déjà `audit_logs` |
 | Vérification « dernier super_admin » hors transaction verrouillée (course théorique entre deux retraits simultanés) | Faible | à verrouiller avec P2-12 |
 | Emails envoyés de façon synchrone (latence SMTP visible) | Faible | file BullMQ prévue avec le worker (Phase 3) |
@@ -159,4 +183,5 @@ Gitleaks (exécuté localement en mode dossier) : 16 détections, **toutes dans 
 
 ## Prochaine action
 
-P2-11 (pages d'authentification FR/EN/AR, tests Playwright + axe), P2-08 (CSP à nonce), puis P2-12.
+Valider la Phase 2 (revue de la branche `feat/phase-2-identity`, PR et CI GitHub sur demande), puis P2-12 et
+la Phase 3 (catalogue et contenus).

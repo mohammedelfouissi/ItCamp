@@ -33,10 +33,10 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 | P2-05 | RBAC : seeds rôles/permissions, guard global deny-by-default, décorateurs | 8 | DONE |
 | P2-06 | MFA TOTP + codes de récupération, réauthentification | 8 | DONE |
 | P2-07 | Rate limiting Redis (login, inscription, reset) | 3 | DONE |
-| P2-08 | CSRF (Origin + double-submit), CSP web à nonce | 5 | DOING (API faite ; CSP à nonce côté web avec l'UI) |
-| P2-09 | Audit chaîné + consultation admin | 5 | DONE (API ; écran admin avec l'UI) |
+| P2-08 | CSRF (Origin + double-submit), CSP web à nonce | 5 | DONE |
+| P2-09 | Audit chaîné + consultation admin | 5 | DONE |
 | P2-10 | Tests de sécurité : IDOR, élévation, énumération, fixation | 5 | DONE |
-| P2-11 | UI : pages connexion, inscription, reset, sessions, MFA ; i18n FR/EN/AR | 8 | TODO |
+| P2-11 | UI : pages connexion, inscription, reset, sessions, MFA ; i18n FR/EN/AR | 8 | DONE |
 | P2-12 | Séparation des rôles SQL migrator / app | 3 | TODO (reporté : documenté comme risque résiduel) |
 
 ## Chaîne logicielle (transverse)

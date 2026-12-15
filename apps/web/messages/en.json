@@ -8,7 +8,12 @@
     "brand": "ItCamp",
     "slogan": "Learn. Build. Master.",
     "languageSwitcher": "Language",
-    "languages": { "fr": "Français", "en": "English", "ar": "العربية" }
+    "languages": {
+      "fr": "Français",
+      "en": "English",
+      "ar": "العربية"
+    },
+    "cancel": "Cancel"
   },
   "Home": {
     "headline": "Learn, build, master.",
@@ -28,7 +33,7 @@
         "body": "Scheduled flashcards to retain what you learned over time."
       }
     },
-    "buildNotice": "The platform is under construction. The catalog and accounts will be available in upcoming phases."
+    "buildNotice": "The platform is under construction: accounts are available; the course catalogue will arrive in the next phases."
   },
   "Status": {
     "title": "Service status",
@@ -41,5 +46,183 @@
     "title": "Page not found",
     "body": "The page you requested does not exist or has been moved.",
     "back": "Back to home"
+  },
+  "Nav": {
+    "main": "Main navigation",
+    "home": "Home",
+    "login": "Sign in",
+    "register": "Create account",
+    "account": "My account",
+    "admin": "Administration",
+    "logout": "Sign out"
+  },
+  "Auth": {
+    "email": "Email address",
+    "password": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "passwordHint": "At least 12 characters. A phrase of several words works best; avoid common passwords and your email address.",
+    "login": {
+      "title": "Sign in",
+      "submit": "Sign in",
+      "forgot": "Forgot your password?",
+      "noAccount": "No account yet?",
+      "registerLink": "Create an account"
+    },
+    "register": {
+      "title": "Create an account",
+      "displayName": "Display name",
+      "submit": "Create my account",
+      "haveAccount": "Already registered?",
+      "loginLink": "Sign in",
+      "successTitle": "Check your inbox",
+      "successBody": "If the address can be used, an email has just been sent. Open the link it contains to activate your account (valid for 24 hours).",
+      "resend": "Resend the verification email",
+      "resent": "If a pending account matches this address, a new email has been sent."
+    },
+    "verify": {
+      "title": "Confirm your email address",
+      "body": "Click the button to activate your account.",
+      "submit": "Confirm my address",
+      "success": "Your address is confirmed. You can now sign in.",
+      "missingToken": "This link is incomplete. Open the link from the email again."
+    },
+    "forgot": {
+      "title": "Forgot password",
+      "body": "Enter your address: if an account exists, you will receive a link to choose a new password.",
+      "submit": "Send the link",
+      "success": "If an account matches this address, an email has just been sent. The link is valid for 30 minutes."
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm password",
+      "submit": "Save password",
+      "success": "Password changed. All your sessions have been closed: please sign in again.",
+      "mismatch": "The two passwords do not match."
+    },
+    "mfa": {
+      "title": "Two-step verification",
+      "body": "Enter the 6-digit code shown by your authenticator app.",
+      "code": "Verification code",
+      "recoveryCode": "Recovery code",
+      "useRecovery": "Use a recovery code",
+      "useCode": "Use the authenticator app",
+      "submit": "Verify",
+      "cancel": "Cancel and sign out"
+    },
+    "backToLogin": "Back to sign in"
+  },
+  "Account": {
+    "title": "My account",
+    "profile": "Profile",
+    "displayName": "Display name",
+    "email": "Email address",
+    "roles": "Roles",
+    "roleNames": {
+      "learner": "Learner",
+      "instructor": "Instructor",
+      "editor": "Editor",
+      "admin": "Administrator",
+      "super_admin": "Super administrator"
+    },
+    "enrollmentRequired": "Your role grants access to administration: enable two-step verification to continue.",
+    "sessions": {
+      "title": "Active sessions",
+      "current": "This session",
+      "unknownDevice": "Unknown device",
+      "ip": "IP address",
+      "lastSeen": "Last activity",
+      "created": "Opened on",
+      "revoke": "Close",
+      "revokeOthers": "Sign out other devices",
+      "revokedOthers": "{count, plural, =0 {No other session} one {# session closed} other {# sessions closed}}"
+    },
+    "password": {
+      "title": "Change password",
+      "current": "Current password",
+      "new": "New password",
+      "submit": "Change password",
+      "success": "Password changed. Your other sessions have been closed."
+    },
+    "mfa": {
+      "title": "Two-step verification (TOTP)",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "start": "Set up",
+      "scan": "Scan this QR code with your authenticator app, or enter the key manually.",
+      "qrAlt": "Two-factor authentication setup QR code",
+      "manualKey": "Setup key",
+      "openInApp": "Open in the authenticator app",
+      "code": "6-digit code",
+      "enable": "Enable",
+      "recoveryTitle": "Recovery codes",
+      "recoveryBody": "Keep these codes somewhere safe. Each one allows one sign-in if you lose access to your app. They will not be shown again.",
+      "recoveryDone": "I have saved my codes",
+      "copy": "Copy codes",
+      "copied": "Codes copied",
+      "regenerate": "Generate new recovery codes",
+      "disable": "Disable",
+      "disableBody": "Enter a code from your app to disable two-step verification."
+    },
+    "reauth": {
+      "title": "Confirm your identity",
+      "body": "This sensitive action requires you to enter your password again.",
+      "submit": "Confirm"
+    }
+  },
+  "Admin": {
+    "title": "Administration",
+    "users": "Users",
+    "email": "Email",
+    "name": "Name",
+    "status": "Status",
+    "roles": "Roles",
+    "mfa": "MFA",
+    "createdAt": "Joined",
+    "statuses": {
+      "PENDING_VERIFICATION": "Pending",
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended",
+      "DELETED": "Deleted"
+    },
+    "yes": "Yes",
+    "no": "No",
+    "addRole": "Add a role",
+    "chooseRole": "Role to add for {email}",
+    "add": "Add",
+    "removeRole": "Remove role {role} from {email}",
+    "more": "Show more",
+    "audit": "Audit log",
+    "verifyChain": "Verify log integrity",
+    "chainValid": "Chain intact: {count} entries verified.",
+    "chainBroken": "Chain broken at entry {id}: the log has been tampered with.",
+    "action": "Action",
+    "actor": "Actor",
+    "target": "Target",
+    "date": "Date",
+    "system": "System"
+  },
+  "Errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "Unable to reach the server. Check your connection.",
+    "validation": "Please check the form fields.",
+    "invalid_credentials": "Incorrect email or password.",
+    "email_not_verified": "Confirm your email address before signing in.",
+    "rate_limited": "Too many attempts. Try again in {seconds} seconds.",
+    "invalid_token": "This link is invalid or has expired.",
+    "mfa_invalid_code": "Invalid code.",
+    "mfa_already_enabled": "Two-step verification is already enabled.",
+    "mfa_not_pending": "Please start the setup again.",
+    "reauth_failed": "Verification failed.",
+    "password_too_short": "The password must contain at least 12 characters.",
+    "password_too_long": "The password must not exceed 128 characters.",
+    "password_too_common": "This password is too common.",
+    "password_contains_email": "The password must not contain your email address.",
+    "forbidden": "You do not have the required permissions.",
+    "self_role_change": "You cannot change your own roles.",
+    "last_super_admin": "The last super administrator cannot be removed.",
+    "session_expired": "Your session has expired. Please sign in again.",
+    "mfa_enrollment_required": "Enable two-step verification in \"My account\" to access administration."
   }
 }

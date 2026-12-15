@@ -8,7 +8,12 @@
     "brand": "ItCamp",
     "slogan": "Learn. Build. Master.",
     "languageSwitcher": "Langue",
-    "languages": { "fr": "Français", "en": "English", "ar": "العربية" }
+    "languages": {
+      "fr": "Français",
+      "en": "English",
+      "ar": "العربية"
+    },
+    "cancel": "Annuler"
   },
   "Home": {
     "headline": "Apprendre, construire, maîtriser.",
@@ -28,7 +33,7 @@
         "body": "Des flashcards planifiées pour retenir durablement ce qui a été appris."
       }
     },
-    "buildNotice": "La plateforme est en cours de construction. Le catalogue et les comptes seront disponibles dans les prochaines phases."
+    "buildNotice": "La plateforme est en cours de construction : les comptes sont disponibles ; le catalogue de formations arrivera dans les prochaines phases."
   },
   "Status": {
     "title": "État des services",
@@ -41,5 +46,183 @@
     "title": "Page introuvable",
     "body": "La page demandée n'existe pas ou a été déplacée.",
     "back": "Retour à l'accueil"
+  },
+  "Nav": {
+    "main": "Navigation principale",
+    "home": "Accueil",
+    "login": "Connexion",
+    "register": "Créer un compte",
+    "account": "Mon compte",
+    "admin": "Administration",
+    "logout": "Se déconnecter"
+  },
+  "Auth": {
+    "email": "Adresse email",
+    "password": "Mot de passe",
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe",
+    "passwordHint": "12 caractères minimum. Une phrase de plusieurs mots est idéale ; évitez les mots de passe courants et votre adresse email.",
+    "login": {
+      "title": "Connexion",
+      "submit": "Se connecter",
+      "forgot": "Mot de passe oublié ?",
+      "noAccount": "Pas encore de compte ?",
+      "registerLink": "Créer un compte"
+    },
+    "register": {
+      "title": "Créer un compte",
+      "displayName": "Nom affiché",
+      "submit": "Créer mon compte",
+      "haveAccount": "Déjà inscrit ?",
+      "loginLink": "Se connecter",
+      "successTitle": "Vérifiez votre boîte mail",
+      "successBody": "Si l'adresse peut être utilisée, un email vient d'être envoyé. Ouvrez le lien qu'il contient pour activer votre compte (valable 24 heures).",
+      "resend": "Renvoyer l'email de vérification",
+      "resent": "Si un compte en attente correspond à cette adresse, un nouvel email a été envoyé."
+    },
+    "verify": {
+      "title": "Confirmer votre adresse email",
+      "body": "Cliquez sur le bouton pour activer votre compte.",
+      "submit": "Confirmer mon adresse",
+      "success": "Votre adresse est confirmée. Vous pouvez maintenant vous connecter.",
+      "missingToken": "Ce lien est incomplet. Ouvrez à nouveau le lien reçu par email."
+    },
+    "forgot": {
+      "title": "Mot de passe oublié",
+      "body": "Indiquez votre adresse : si un compte existe, vous recevrez un lien pour choisir un nouveau mot de passe.",
+      "submit": "Envoyer le lien",
+      "success": "Si un compte correspond à cette adresse, un email vient d'être envoyé. Le lien est valable 30 minutes."
+    },
+    "reset": {
+      "title": "Choisir un nouveau mot de passe",
+      "newPassword": "Nouveau mot de passe",
+      "confirmPassword": "Confirmer le mot de passe",
+      "submit": "Enregistrer le mot de passe",
+      "success": "Mot de passe modifié. Toutes vos sessions ont été fermées : reconnectez-vous.",
+      "mismatch": "Les deux mots de passe ne correspondent pas."
+    },
+    "mfa": {
+      "title": "Vérification en deux étapes",
+      "body": "Saisissez le code à 6 chiffres affiché par votre application d'authentification.",
+      "code": "Code de vérification",
+      "recoveryCode": "Code de récupération",
+      "useRecovery": "Utiliser un code de récupération",
+      "useCode": "Utiliser l'application d'authentification",
+      "submit": "Vérifier",
+      "cancel": "Annuler et se déconnecter"
+    },
+    "backToLogin": "Retour à la connexion"
+  },
+  "Account": {
+    "title": "Mon compte",
+    "profile": "Profil",
+    "displayName": "Nom affiché",
+    "email": "Adresse email",
+    "roles": "Rôles",
+    "roleNames": {
+      "learner": "Apprenant",
+      "instructor": "Formateur",
+      "editor": "Éditeur",
+      "admin": "Administrateur",
+      "super_admin": "Super administrateur"
+    },
+    "enrollmentRequired": "Votre rôle donne accès à l'administration : activez la vérification en deux étapes pour continuer.",
+    "sessions": {
+      "title": "Sessions actives",
+      "current": "Cette session",
+      "unknownDevice": "Appareil inconnu",
+      "ip": "Adresse IP",
+      "lastSeen": "Dernière activité",
+      "created": "Ouverte le",
+      "revoke": "Fermer",
+      "revokeOthers": "Déconnecter les autres appareils",
+      "revokedOthers": "{count, plural, =0 {Aucune autre session} one {# session fermée} other {# sessions fermées}}"
+    },
+    "password": {
+      "title": "Changer de mot de passe",
+      "current": "Mot de passe actuel",
+      "new": "Nouveau mot de passe",
+      "submit": "Changer le mot de passe",
+      "success": "Mot de passe modifié. Vos autres sessions ont été fermées."
+    },
+    "mfa": {
+      "title": "Vérification en deux étapes (TOTP)",
+      "enabled": "Activée",
+      "disabled": "Désactivée",
+      "start": "Configurer",
+      "scan": "Scannez ce QR code avec votre application d'authentification, ou saisissez la clé manuellement.",
+      "qrAlt": "QR code de configuration de l'authentification à deux facteurs",
+      "manualKey": "Clé de configuration",
+      "openInApp": "Ouvrir dans l'application d'authentification",
+      "code": "Code à 6 chiffres",
+      "enable": "Activer",
+      "recoveryTitle": "Codes de récupération",
+      "recoveryBody": "Conservez ces codes dans un endroit sûr. Chacun permet une connexion si vous perdez l'accès à votre application. Ils ne seront plus affichés.",
+      "recoveryDone": "J'ai enregistré mes codes",
+      "copy": "Copier les codes",
+      "copied": "Codes copiés",
+      "regenerate": "Générer de nouveaux codes de récupération",
+      "disable": "Désactiver",
+      "disableBody": "Saisissez un code de votre application pour désactiver la vérification en deux étapes."
+    },
+    "reauth": {
+      "title": "Confirmez votre identité",
+      "body": "Cette action sensible demande de saisir à nouveau votre mot de passe.",
+      "submit": "Confirmer"
+    }
+  },
+  "Admin": {
+    "title": "Administration",
+    "users": "Utilisateurs",
+    "email": "Email",
+    "name": "Nom",
+    "status": "Statut",
+    "roles": "Rôles",
+    "mfa": "MFA",
+    "createdAt": "Inscription",
+    "statuses": {
+      "PENDING_VERIFICATION": "En attente",
+      "ACTIVE": "Actif",
+      "SUSPENDED": "Suspendu",
+      "DELETED": "Supprimé"
+    },
+    "yes": "Oui",
+    "no": "Non",
+    "addRole": "Ajouter un rôle",
+    "chooseRole": "Rôle à ajouter pour {email}",
+    "add": "Ajouter",
+    "removeRole": "Retirer le rôle {role} de {email}",
+    "more": "Afficher plus",
+    "audit": "Journal d'audit",
+    "verifyChain": "Vérifier l'intégrité du journal",
+    "chainValid": "Chaîne intègre : {count} entrées vérifiées.",
+    "chainBroken": "Chaîne rompue à l'entrée {id} : le journal a été altéré.",
+    "action": "Action",
+    "actor": "Acteur",
+    "target": "Cible",
+    "date": "Date",
+    "system": "Système"
+  },
+  "Errors": {
+    "generic": "Une erreur est survenue. Réessayez.",
+    "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",
+    "validation": "Vérifiez les champs du formulaire.",
+    "invalid_credentials": "Email ou mot de passe incorrect.",
+    "email_not_verified": "Confirmez votre adresse email avant de vous connecter.",
+    "rate_limited": "Trop de tentatives. Réessayez dans {seconds} secondes.",
+    "invalid_token": "Ce lien est invalide ou a expiré.",
+    "mfa_invalid_code": "Code invalide.",
+    "mfa_already_enabled": "La vérification en deux étapes est déjà activée.",
+    "mfa_not_pending": "Recommencez la configuration.",
+    "reauth_failed": "Vérification échouée.",
+    "password_too_short": "Le mot de passe doit contenir au moins 12 caractères.",
+    "password_too_long": "Le mot de passe ne doit pas dépasser 128 caractères.",
+    "password_too_common": "Ce mot de passe est trop courant.",
+    "password_contains_email": "Le mot de passe ne doit pas contenir votre adresse email.",
+    "forbidden": "Vous n'avez pas les droits nécessaires.",
+    "self_role_change": "Vous ne pouvez pas modifier vos propres rôles.",
+    "last_super_admin": "Impossible de retirer le dernier super administrateur.",
+    "session_expired": "Votre session a expiré. Reconnectez-vous.",
+    "mfa_enrollment_required": "Activez la vérification en deux étapes dans « Mon compte » pour accéder à l'administration."
   }
 }

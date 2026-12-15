@@ -13,8 +13,6 @@ COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile --filter @itcamp/web...
 COPY packages/config packages/config
 COPY apps/web apps/web
-ARG NEXT_PUBLIC_API_BASE_URL
-ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
 RUN pnpm --filter @itcamp/web build
 
 FROM ${NODE_IMAGE} AS runtime

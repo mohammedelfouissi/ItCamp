@@ -113,8 +113,17 @@ Probabilité (P) et impact (I) notés 1–3 ; risque = P × I (1–9).
 
 | Risque | Score | Statut | Propriétaire | Risque résiduel attendu |
 |--------|-------|--------|--------------|-------------------------|
-| T01 credential stuffing | 9 | Ouvert — Phase 2 | Sécurité | Faible avec MFA |
-| T09 IDOR/BOLA | 9 | Ouvert — Phase 2+ | Backend | Faible si tests systématiques |
+| T01 credential stuffing | 9 | **Mitigé (Phase 2)** : limites par compte et par IP (429), argon2id, liste de mots de passe courants, MFA TOTP (obligatoire pour les rôles privilégiés en production) ; testé e2e | Sécurité | Faible |
+| T02 vol de session | 6 | **Mitigé (Phase 2)** : jeton opaque haché, cookie HttpOnly/SameSite (`__Host-` + Secure en HTTPS), CSP web à nonce, expirations ; HSTS à activer au déploiement HTTPS | Sécurité | Faible |
+| T03 fixation de session | 3 | **Mitigé (Phase 2)** : rotation à la connexion, après MFA et après changement de mot de passe ; testé e2e | Sécurité | Faible |
+| T06 mass assignment | 6 | **Mitigé (Phase 2)** : DTO whitelist + forbidNonWhitelisted ; test e2e (`roles` refusé) | Backend | Faible |
+| T07 / T08 audit | 3–4 | **Mitigé (Phase 2)** : trigger append-only + chaînage par hash, acteur/IP/request-id, vérification via l'admin ; séparation des rôles SQL encore à faire (P2-12) | DevSecOps | Faible |
+| T09 IDOR/BOLA | 9 | **Mitigé pour les sessions (Phase 2)** ; à appliquer et tester sur chaque nouvelle ressource (Phases 3+) | Backend | Faible si tests systématiques |
+| T10 énumération | 3 | **Mitigé (Phase 2)** : réponses identiques (inscription, connexion, mot de passe oublié), coût argon2 identique ; temps non mesuré statistiquement | Sécurité | Faible |
+| T17 élévation verticale | 6 | **Mitigé (Phase 2)** : guard deny-by-default, permissions serveur, pas d'auto-attribution, rôles admin réservés au super admin réauthentifié ; testé e2e | Sécurité | Faible |
+| T23 CSRF | 4 | **Mitigé (Phase 2)** : SameSite=Lax, Origin/Sec-Fetch-Site, double-submit signé ; testé e2e | Sécurité | Faible |
+| Usurpation d'IP pour contourner la limite par IP | 3 | **Accepté sous condition** : l'API fait confiance à un seul saut (`TRUST_PROXY`) ; elle ne doit être joignable que par le proxy web. Limite par compte non contournable | DevOps | Faible |
+| Injection CSS (`style-src 'unsafe-inline'`) | 2 | **Accepté** : nécessaire aux styles en ligne de React/next-font ; scripts strictement à nonce | Frontend | Faible |
 | T13 fuite de secrets | 6 | **Mitigé partiellement (Phase 1)** : redaction des logs et erreurs sans stack | DevSecOps | Faible |
 | T21 chaîne logicielle | 6 | **Mitigé partiellement (Phase 1)** : lockfile, CI avec audit et Gitleaks | DevSecOps | Moyen (risque intrinsèque) |
 | T22 exposition DB | 3 | **Mitigé (Phase 1)** : ports liés à 127.0.0.1 en dev | DevOps | Faible |
