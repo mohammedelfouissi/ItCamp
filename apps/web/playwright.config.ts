@@ -27,8 +27,13 @@ export default defineConfig({
       url: `${API_URL}/health/ready`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
-      // Les tests partagent une adresse IP : limite d'inscription relevée pour ce serveur de test uniquement.
-      env: { RATE_LIMIT_REGISTER_PER_IP_HOUR: '1000', LOG_LEVEL: 'warn' },
+      // Tous les tests (et, en CI, les tests e2e de l'API lancés juste avant) partagent 127.0.0.1 et le même
+      // Redis : limites par IP relevées pour ce serveur de test uniquement. La limite par compte reste active.
+      env: {
+        RATE_LIMIT_REGISTER_PER_IP_HOUR: '1000',
+        RATE_LIMIT_LOGIN_PER_IP: '1000',
+        LOG_LEVEL: 'warn',
+      },
     },
     {
       command: 'pnpm exec next start --port 3000',
