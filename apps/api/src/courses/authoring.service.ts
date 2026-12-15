@@ -38,6 +38,7 @@ import type {
   UpdateModuleDto,
   UpdateStructureDto,
 } from './dto';
+import { indexPublication } from './search-index';
 import type { CourseSnapshot } from './snapshot';
 
 type Tx = Prisma.TransactionClient;
@@ -711,7 +712,7 @@ export class AuthoringService {
           select: { number: true },
         });
         publicationNumber = (last?.number ?? 0) + 1;
-        await tx.coursePublication.create({
+        const publication = await tx.coursePublication.create({
           data: {
             courseId,
             number: publicationNumber,
@@ -719,7 +720,9 @@ export class AuthoringService {
             liveFrom: publishAt ?? now,
             createdById: auth.userId,
           },
+          select: { id: true },
         });
+        await indexPublication(tx, publication.id, snapshot);
       }
       if (from === 'SCHEDULED' && dto.to === 'APPROVED') {
         // Annulation d'une programmation : l'instantané n'a jamais été en ligne.

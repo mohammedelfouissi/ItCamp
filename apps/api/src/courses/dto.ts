@@ -188,3 +188,28 @@ export class UpdatePathDto {
 export class PathCoursesDto {
   @IsArray() @ArrayMaxSize(100) @IsUUID('4', { each: true }) courseIds!: string[];
 }
+
+export class RoadmapNodeDto {
+  @IsUUID('4') courseId!: string;
+  @IsInt() @Min(-100000) @Max(100000) x!: number;
+  @IsInt() @Min(-100000) @Max(100000) y!: number;
+}
+
+export class RoadmapEdgeDto {
+  @IsUUID('4') from!: string;
+  @IsUUID('4') to!: string;
+}
+
+export class RoadmapDto {
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => RoadmapNodeDto)
+  nodes!: RoadmapNodeDto[];
+
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => RoadmapEdgeDto)
+  edges!: RoadmapEdgeDto[];
+}

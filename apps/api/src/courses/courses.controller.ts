@@ -18,7 +18,7 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
-import { CurrentAuth, Public, RequirePermissions } from '../auth/decorators';
+import { CurrentAuth, OptionalAuth, Public, RequirePermissions } from '../auth/decorators';
 import { requestContext } from '../common/request-context';
 import { AuthoringService } from './authoring.service';
 import { CatalogService } from './catalog.service';
@@ -34,6 +34,7 @@ import {
   ExportQueryDto,
   PathCoursesDto,
   PathDto,
+  RoadmapDto,
   TaxonomyItemDto,
   TransitionDto,
   UpdateCourseDto,
@@ -78,17 +79,21 @@ export class CatalogController {
 
   @Public()
   @Get('courses/:slug')
-  course(@Param('slug') slug: string) {
+  course(@Param('slug') slug: string, @OptionalAuth() viewer: AuthContext | null) {
     if (!isSlugParam(slug)) throw notFound();
-    return this.catalog.course(slug);
+    return this.catalog.course(slug, viewer);
   }
 
-  /** Contenu d'une leçon : réservé aux comptes connectés ayant `course:read`. */
+  /** Contenu d'une leçon : `course:read`, et inscription pour les cours RESTRICTED et PRIVATE. */
   @Get('courses/:slug/lessons/:lesson')
   @RequirePermissions('course:read')
-  lesson(@Param('slug') slug: string, @Param('lesson') lesson: string) {
+  lesson(
+    @CurrentAuth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Param('lesson') lesson: string,
+  ) {
     if (!isSlugParam(slug) || !isSlugParam(lesson)) throw notFound();
-    return this.catalog.lesson(slug, lesson);
+    return this.catalog.lesson(auth, slug, lesson);
   }
 
   @Public()
@@ -105,9 +110,9 @@ export class CatalogController {
 
   @Public()
   @Get('paths/:slug')
-  path(@Param('slug') slug: string) {
+  path(@Param('slug') slug: string, @OptionalAuth() viewer: AuthContext | null) {
     if (!isSlugParam(slug)) throw notFound();
-    return this.catalog.path(slug);
+    return this.catalog.path(slug, viewer);
   }
 }
 
@@ -370,6 +375,16 @@ export class TaxonomyAdminController {
     @Req() req: Request,
   ) {
     return this.taxonomy.setPathCourses(a, id, dto.courseIds, requestContext(req));
+  }
+
+  @Put('paths/:id/roadmap')
+  setRoadmap(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', uuid()) id: string,
+    @Body() dto: RoadmapDto,
+    @Req() req: Request,
+  ) {
+    return this.taxonomy.setRoadmap(a, id, dto, requestContext(req));
   }
 
   @Delete('paths/:id')

@@ -70,6 +70,10 @@ export const envSchema = z
     RATE_LIMIT_LOGIN_PER_IP: z.coerce.number().int().min(1).default(20),
     RATE_LIMIT_REGISTER_PER_IP_HOUR: z.coerce.number().int().min(1).default(5),
     RATE_LIMIT_EMAIL_PER_ACCOUNT_HOUR: z.coerce.number().int().min(1).default(3),
+    /** Recherche publique : requêtes par IP et par minute (SR-DOS). */
+    RATE_LIMIT_SEARCH_PER_IP_MINUTE: z.coerce.number().int().min(1).default(60),
+    /** Écritures de l'espace apprenant (progression, notes, favoris) par compte et par minute. */
+    RATE_LIMIT_LEARNING_WRITES_PER_MINUTE: z.coerce.number().int().min(1).default(120),
 
     // --- Emails ---
     WEB_BASE_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),

@@ -3,6 +3,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { AdminModule } from './admin/admin.module';
 import { MediaModule } from './media/media.module';
 import { CoursesModule } from './courses/courses.module';
+import { LearningModule } from './learning/learning.module';
 import { AuthModule } from './auth/auth.module';
 import { AppConfigModule, APP_CONFIG } from './config/config.module';
 import type { AppConfig } from './config/env.schema';
@@ -22,6 +23,7 @@ import { buildLoggerParams } from './logging/logger.config';
     AdminModule,
     CoursesModule,
     MediaModule,
+    LearningModule,
   ],
   controllers: [HealthController],
 })

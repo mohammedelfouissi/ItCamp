@@ -63,6 +63,11 @@ model User {
   publications            CoursePublication[]      @relation("PublicationCreatedBy")
   courseStatusChanges     CourseStatusChange[]     @relation("CourseStatusActor")
   mediaAssets             MediaAsset[]             @relation("MediaOwner")
+  enrollments             Enrollment[]             @relation("EnrollmentUser")
+  grantedEnrollments      Enrollment[]             @relation("EnrollmentGrantedBy")
+  notes                   Note[]
+  collections             Collection[]
+  bookmarks               Bookmark[]
 
   @@index([status])
   @@map("users")
@@ -384,6 +389,9 @@ model Course {
   publications  CoursePublication[]
   statusChanges CourseStatusChange[]
   paths         LearningPathCourse[]
+  enrollments   Enrollment[]
+  notes         Note[]
+  bookmarks     Bookmark[]
 
   @@index([ownerId])
   @@index([status])
@@ -484,8 +492,9 @@ model CoursePublication {
   createdById String?  @map("created_by_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  createdBy User?  @relation("PublicationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdBy       User?            @relation("PublicationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  searchDocuments SearchDocument[]
 
   @@unique([courseId, number])
   @@index([courseId, liveFrom(sort: Desc)])
@@ -521,17 +530,38 @@ model LearningPath {
 
   domain  Domain?              @relation(fields: [domainId], references: [id], onDelete: SetNull)
   courses LearningPathCourse[]
+  edges   RoadmapEdge[]
 
   @@map("learning_paths")
+}
+
+/// Dépendance « suivre A avant B » entre deux cours d'un même parcours. Acyclique (vérifié par le service).
+model RoadmapEdge {
+  pathId       String @map("path_id") @db.Uuid
+  fromCourseId String @map("from_course_id") @db.Uuid
+  toCourseId   String @map("to_course_id") @db.Uuid
+
+  path LearningPath       @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  from LearningPathCourse @relation("RoadmapEdgeFrom", fields: [pathId, fromCourseId], references: [pathId, courseId], onDelete: Cascade)
+  to   LearningPathCourse @relation("RoadmapEdgeTo", fields: [pathId, toCourseId], references: [pathId, courseId], onDelete: Cascade)
+
+  @@id([pathId, fromCourseId, toCourseId])
+  @@index([pathId, toCourseId])
+  @@map("roadmap_edges")
 }
 
 model LearningPathCourse {
   pathId   String @map("path_id") @db.Uuid
   courseId String @map("course_id") @db.Uuid
   position Int
+  /// Position du nœud dans la roadmap interactive (FR-LRN-5) ; NULL = disposition automatique.
+  x        Int?
+  y        Int?
 
-  path   LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
-  course Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  path     LearningPath  @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  course   Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  outgoing RoadmapEdge[] @relation("RoadmapEdgeFrom")
+  incoming RoadmapEdge[] @relation("RoadmapEdgeTo")
 
   @@id([pathId, courseId])
   @@unique([pathId, position])
@@ -667,4 +697,150 @@ model ProcessingJob {
 
   @@index([assetId])
   @@map("processing_jobs")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Phase 5 — Apprentissage (FR-LRN, FR-SRCH). Les leçons sont identifiées par leur id dans l'instantané publié.
+// ---------------------------------------------------------------------------------------------------------------
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  WITHDRAWN
+}
+
+enum EnrollmentSource {
+  /// Inscription libre (cours PUBLIC ou UNLISTED).
+  SELF
+  /// Accès accordé par le propriétaire du cours ou un publieur (cours RESTRICTED ou PRIVATE).
+  GRANTED
+}
+
+enum LessonProgressStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+model Enrollment {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  courseId       String           @map("course_id") @db.Uuid
+  status         EnrollmentStatus @default(ACTIVE)
+  source         EnrollmentSource @default(SELF)
+  grantedById    String?          @map("granted_by_id") @db.Uuid
+  enrolledAt     DateTime         @default(now()) @map("enrolled_at") @db.Timestamptz(3)
+  completedAt    DateTime?        @map("completed_at") @db.Timestamptz(3)
+  lastActivityAt DateTime         @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  /// Dernière leçon ouverte (id de leçon de l'instantané publié) : bouton « Reprendre ».
+  lastLessonId   String?          @map("last_lesson_id") @db.Uuid
+
+  user      User             @relation("EnrollmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  course    Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  grantedBy User?            @relation("EnrollmentGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+  progress  LessonProgress[]
+
+  @@unique([userId, courseId])
+  @@index([userId, lastActivityAt(sort: Desc)])
+  @@index([courseId])
+  @@map("enrollments")
+}
+
+model LessonProgress {
+  id           String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enrollmentId String               @map("enrollment_id") @db.Uuid
+  lessonId     String               @map("lesson_id") @db.Uuid
+  status       LessonProgressStatus @default(IN_PROGRESS)
+  /// Part de la leçon lue (0–100, maximum atteint).
+  readPercent  Int                  @default(0) @map("read_percent")
+  /// Position de lecture vidéo en secondes (reprise, US-LRN-01).
+  videoSeconds Int                  @default(0) @map("video_seconds")
+  completedAt  DateTime?            @map("completed_at") @db.Timestamptz(3)
+  updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, lessonId])
+  @@map("lesson_progress")
+}
+
+/// Note privée : visible uniquement par son auteur (jamais par les formateurs ni les administrateurs via l'API).
+model Note {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  courseId     String   @map("course_id") @db.Uuid
+  lessonId     String?  @map("lesson_id") @db.Uuid
+  /// Section de la leçon (id de bloc) à laquelle la note se rattache.
+  blockId      String?  @map("block_id") @db.VarChar(40)
+  videoSeconds Int?     @map("video_seconds")
+  body         String   @db.VarChar(5000)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, courseId, createdAt])
+  @@map("notes")
+}
+
+model Collection {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookmarks Bookmark[]
+
+  @@unique([userId, name])
+  @@map("collections")
+}
+
+/// Favori sur un cours (`lessonKey` vide) ou une leçon (`lessonKey` = id de leçon), rangé ou non en collection.
+model Bookmark {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  courseId     String   @map("course_id") @db.Uuid
+  lessonKey    String   @default("") @map("lesson_key") @db.VarChar(36)
+  collectionId String?  @map("collection_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course     Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  collection Collection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, courseId, lessonKey])
+  @@index([collectionId])
+  @@map("bookmarks")
+}
+
+enum SearchDocumentKind {
+  COURSE
+  LESSON
+}
+
+/// Index de recherche (FR-SRCH-1, ADR-0008), alimenté à chaque publication (y compris programmée).
+/// Colonne `search` (tsvector générée) et index trigramme ajoutés en SQL dans la migration.
+model SearchDocument {
+  id            String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Publication indexée : seuls les documents de la dernière publication en ligne sont servis.
+  publicationId String                   @map("publication_id") @db.Uuid
+  courseId      String                   @map("course_id") @db.Uuid
+  kind          SearchDocumentKind
+  lessonId      String?                  @map("lesson_id") @db.Uuid
+  slug          String                   @db.VarChar(80)
+  title         String                   @db.VarChar(160)
+  body          String
+  language      String                   @db.VarChar(10)
+  /// tsvector calculé par trigger (lecture seule, voir la migration phase5_learning).
+  search        Unsupported("tsvector")?
+  updatedAt     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  publication CoursePublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@index([publicationId])
+  @@index([search], map: "search_documents_search_idx", type: Gin)
+  @@index([title(ops: raw("gin_trgm_ops"))], map: "search_documents_title_trgm_idx", type: Gin)
+  @@map("search_documents")
 }
