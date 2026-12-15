@@ -3,12 +3,12 @@ import createNextIntlPlugin from 'next-intl/plugin';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
-// En-têtes de sécurité de base (SR-HTTP-3). La CSP complète à nonce (scripts) arrive en Phase 2 (P2-08) ;
-// en attendant, seules les directives sans impact sur les scripts Next.js sont appliquées.
+// En-têtes de sécurité (SR-HTTP-3). La CSP à nonce des pages est posée par `src/proxy.ts` ;
+// cette CSP stricte couvre le reste (proxy API, fichiers statiques), qui n'exécute aucun script.
 const securityHeaders = [
   {
     key: 'Content-Security-Policy',
-    value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+    value: "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -21,7 +21,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   headers() {
-    return Promise.resolve([{ source: '/:path*', headers: securityHeaders }]);
+    return Promise.resolve([
+      { source: '/:path*', headers: securityHeaders.slice(1) },
+      { source: '/api/:path*', headers: securityHeaders.slice(0, 1) },
+    ]);
   },
 };
 

@@ -8,6 +8,7 @@ import type { AppConfig } from '../config/env.schema';
 export class RedisService implements OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   readonly client: Redis;
+  private connecting: Promise<void> | undefined;
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
     this.client = new Redis(config.REDIS_URL, {
@@ -21,10 +22,21 @@ export class RedisService implements OnModuleDestroy {
     this.client.on('error', (error: Error) => this.logger.warn(`Redis: ${error.message}`));
   }
 
-  async ping(): Promise<void> {
-    if (this.client.status === 'wait' || this.client.status === 'end') {
-      await this.client.connect();
+  /** Connexion paresseuse : établie au premier usage, réutilisée ensuite. */
+  async ensureConnected(): Promise<void> {
+    if (this.client.status === 'ready') return;
+    const idle = this.client.status === 'wait' || this.client.status === 'end';
+    if (!this.connecting && idle) {
+      this.connecting = this.client.connect().finally(() => {
+        this.connecting = undefined;
+      });
     }
+    // En cours de (re)connexion par ioredis : la commande suivante échouera rapidement si Redis reste absent.
+    if (this.connecting) await this.connecting;
+  }
+
+  async ping(): Promise<void> {
+    await this.ensureConnected();
     const reply = await this.client.ping();
     if (reply !== 'PONG') throw new Error('Réponse Redis inattendue');
   }

@@ -1,0 +1,33 @@
+{
+  "name": "@itcamp/content",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Modèle de contenu partagé : schémas des blocs, statuts et transitions de publication",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@itcamp/config": "workspace:^",
+    "eslint": "^10.17.0",
+    "typescript": "6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "files": [
+    "dist"
+  ]
+}

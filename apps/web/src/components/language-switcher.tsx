@@ -1,17 +1,21 @@
-import { getTranslations } from 'next-intl/server';
-import { Link } from '@/i18n/navigation';
-import { routing, type Locale } from '@/i18n/routing';
+'use client';
 
-/** Liens de changement de langue (navigation réelle, pas de bouton factice). */
-export async function LanguageSwitcher({ current }: { current: Locale }) {
-  const t = await getTranslations('Common');
+import { useLocale, useTranslations } from 'next-intl';
+import { Link, usePathname } from '@/i18n/navigation';
+import { routing } from '@/i18n/routing';
+
+/** Liens de changement de langue : la page courante est conservée (navigation réelle). */
+export function LanguageSwitcher() {
+  const t = useTranslations('Common');
+  const current = useLocale();
+  const pathname = usePathname();
   return (
     <nav aria-label={t('languageSwitcher')}>
       <ul className="flex gap-1 text-sm">
         {routing.locales.map((locale) => (
           <li key={locale}>
             <Link
-              href="/"
+              href={pathname}
               locale={locale}
               lang={locale}
               aria-current={locale === current ? 'true' : undefined}

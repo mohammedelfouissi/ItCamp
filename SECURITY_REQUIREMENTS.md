@@ -117,10 +117,17 @@ l'altération. Identifiant de corrélation propagé (`X-Request-Id`).
 | Menace | Exigence | Contrôle | Test | Résultat | Risque résiduel |
 |--------|----------|----------|------|----------|-----------------|
 | Fuite de secrets dans les logs | SR-DATA-3 | Redaction Pino | `logger.config.spec.ts` | Phase 1 — voir PROJECT_STATUS | Faible |
-| Configuration non sûre en prod | SR-DATA-2 | Validation Zod de l'environnement | `env.validation.spec.ts` | Phase 1 — voir PROJECT_STATUS | Faible |
+| Configuration non sûre en prod | SR-DATA-2 | Validation Zod de l'environnement | `env.schema.spec.ts` | Phase 1 — voir PROJECT_STATUS | Faible |
 | Stack trace exposée | SR-HTTP-6 | Filtre d'exceptions RFC 9457 | `problem-details.filter.spec.ts` | Phase 1 — voir PROJECT_STATUS | Faible |
 | Headers manquants | SR-HTTP-2/3 | Helmet | `app.e2e-spec.ts` | Phase 1 — voir PROJECT_STATUS | Moyen (CSP web en Phase 2) |
-| Credential stuffing | SR-AUTH-8 | Throttler Redis | à écrire | Phase 2 | — |
-| IDOR/BOLA | SR-AZ-2 | Vérification de propriété | à écrire | Phase 2+ | — |
+| Credential stuffing / force brute | SR-AUTH-8 | Rate limiter Redis (compte + IP), 429 + `Retry-After` | `auth.e2e-spec.ts` | ✅ Phase 2 | Faible |
+| Énumération de comptes | SR-AUTH-7 | Réponses et coût argon2 identiques | `auth.e2e-spec.ts` | ✅ Phase 2 (réponses ; temps non mesuré statistiquement) | Faible |
+| Mots de passe faibles | SR-AUTH-1/2 | argon2id + politique NIST | `security.spec.ts`, `auth.e2e-spec.ts` | ✅ Phase 2 | Faible |
+| Vol / fixation de session | SR-AUTH-3/4/5 | Jeton opaque haché, cookie HttpOnly/SameSite, rotation, expirations | `auth.e2e-spec.ts` | ✅ Phase 2 | Faible |
+| CSRF | SR-HTTP-5 | Origin/Sec-Fetch-Site + double-submit signé | `auth.e2e-spec.ts` | ✅ Phase 2 | Faible |
+| IDOR/BOLA | SR-AZ-2 | Vérification de propriété (sessions) | `auth.e2e-spec.ts` | ✅ Phase 2 (à étendre à chaque ressource) | Faible |
+| Élévation de privilèges / mass assignment | SR-AZ-1/4, SR-VAL-1 | Guard deny-by-default, permissions, DTO whitelist, règles d'attribution des rôles | `auth.e2e-spec.ts`, `security.spec.ts` | ✅ Phase 2 | Faible |
+| Compromission d'un compte privilégié | SR-AUTH-6/9 | MFA TOTP obligatoire, anti-rejeu, réauthentification récente | `auth.e2e-spec.ts`, `security.spec.ts` | ✅ Phase 2 | Faible |
+| Altération du journal d'audit | SR-LOG | Trigger append-only + chaînage par hash | `app.e2e-spec.ts`, `security.spec.ts`, `auth.e2e-spec.ts` | ✅ Phase 2 | Faible |
 | Upload malveillant | SR-FILE | Quarantaine + ClamAV | à écrire | Phase 4 | — |
 | Prompt injection | SR-AI | Cloisonnement du contexte | à écrire | Phase 7 | — |

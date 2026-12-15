@@ -24,26 +24,48 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 
 ## Phase 2 — Identité et sécurité
 
-| ID | Élément | Pts |
-|----|---------|-----|
-| P2-01 | Inscription + vérification email (Mailpit) | 5 |
-| P2-02 | Connexion / déconnexion, sessions Redis + PostgreSQL, cookie `__Host-` | 8 |
-| P2-03 | Gestion des sessions actives, révocation, « tous les appareils » | 3 |
-| P2-04 | Réinitialisation et changement de mot de passe | 5 |
-| P2-05 | RBAC : seeds rôles/permissions, guard global deny-by-default, décorateurs | 8 |
-| P2-06 | MFA TOTP + codes de récupération, réauthentification | 8 |
-| P2-07 | Rate limiting Redis (login, inscription, reset) | 3 |
-| P2-08 | CSRF (Origin + double-submit), CSP web à nonce | 5 |
-| P2-09 | Audit chaîné + consultation admin | 5 |
-| P2-10 | Tests de sécurité : IDOR, élévation, énumération, fixation | 5 |
-| P2-11 | UI : pages connexion, inscription, reset, sessions, MFA ; i18n FR/EN/AR | 8 |
-| P2-12 | Séparation des rôles SQL migrator / app | 3 |
+| ID | Élément | Pts | Statut |
+|----|---------|-----|--------|
+| P2-01 | Inscription + vérification email (Mailpit) | 5 | DONE |
+| P2-02 | Connexion / déconnexion, sessions Redis + PostgreSQL, cookie `__Host-` | 8 | DONE |
+| P2-03 | Gestion des sessions actives, révocation, « tous les appareils » | 3 | DONE |
+| P2-04 | Réinitialisation et changement de mot de passe | 5 | DONE |
+| P2-05 | RBAC : seeds rôles/permissions, guard global deny-by-default, décorateurs | 8 | DONE |
+| P2-06 | MFA TOTP + codes de récupération, réauthentification | 8 | DONE |
+| P2-07 | Rate limiting Redis (login, inscription, reset) | 3 | DONE |
+| P2-08 | CSRF (Origin + double-submit), CSP web à nonce | 5 | DONE |
+| P2-09 | Audit chaîné + consultation admin | 5 | DONE |
+| P2-10 | Tests de sécurité : IDOR, élévation, énumération, fixation | 5 | DONE |
+| P2-11 | UI : pages connexion, inscription, reset, sessions, MFA ; i18n FR/EN/AR | 8 | DONE |
+| P2-12 | Séparation des rôles SQL migrator / app | 3 | TODO (reporté : documenté comme risque résiduel) |
+
+## Phase 3 — Catalogue et contenus
+
+| ID | Élément | Pts | Statut |
+|----|---------|-----|--------|
+| P3-01 | Modèle de données : domaines, catégories, tags, cours, modules, leçons, versions, publications, parcours ; contraintes CHECK et triggers « ajout seul » | 8 | DONE |
+| P3-02 | Package partagé `@itcamp/content` : 30 types de blocs validés, texte en ligne sans HTML, Markdown, règles de workflow | 8 | DONE |
+| P3-03 | API atelier : cours, modules, leçons, réordonnancement, verrou optimiste, historique et restauration, export | 8 | DONE |
+| P3-04 | Workflow brouillon → relecture → approbation → programmation/publication → archivage, quatre yeux, instantané publié | 8 | DONE |
+| P3-05 | Catalogue public (filtres, pagination), fiche de cours, lecture des leçons, parcours | 5 | DONE |
+| P3-06 | Éditeur de leçons par blocs (sauvegarde auto, annuler/rétablir, conflits, versions, import/export Markdown) — ADR-0009 | 13 | DONE |
+| P3-07 | Administration de la taxonomie et des parcours (auditée) | 5 | DONE |
+| P3-08 | Tests : 12 e2e API (IDOR, workflow, conflits, append-only), 5 unitaires web (rendu sûr), Playwright + axe du parcours éditorial complet FR/AR | 5 | DONE |
+| P3-09 | Visibilités PRIVATE/RESTRICTED et inscription aux cours | 3 | TODO (Phase 5 : dépend des inscriptions) |
+| P3-10 | Recherche plein texte du catalogue (ADR-0008) ; actuellement filtre `contains` insensible à la casse | 5 | TODO |
+| P3-11 | Compétences, prérequis entre cours, roadmaps (nœuds/arêtes) prévus au DATABASE_DESIGN | 5 | TODO |
+
+## Chaîne logicielle (transverse)
+
+| ID | Élément | Pts | Statut |
+|----|---------|-----|--------|
+| SC-01 | Migrer vers pnpm ≥ 10.26 et activer `minimumReleaseAge`, `trustPolicy: no-downgrade`, `blockExoticSubdeps` ; retirer les exclusions Semgrep correspondantes | 3 | TODO |
 
 ## Phases 3 à 8 (épopées)
 
 | Épopée | Phase | Contenu principal |
 |--------|-------|-------------------|
-| E-CMS | 3 | Catalogue administrable, cours/modules/leçons, éditeur Tiptap par blocs, versions, publication |
+| E-CMS | 3 | Catalogue administrable, cours/modules/leçons, éditeur par blocs (ADR-0009), versions, publication |
 | E-MEDIA | 4 | MinIO, URLs présignées, ClamAV, BullMQ, FFmpeg/HLS, lecteur Video.js |
 | E-LEARN | 5 | Dashboard, inscription, progression, notes, favoris, recherche, roadmaps React Flow |
 | E-ASSESS | 6 | Quiz (11 types), projets, soumissions, FSRS, certificats |

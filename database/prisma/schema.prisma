@@ -46,12 +46,21 @@ model User {
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  profile        UserProfile?
-  roles          UserRole[]      @relation("UserRoles")
-  grantedRoles   UserRole[]      @relation("RoleGrantedBy")
-  sessions       Session[]
-  securityEvents SecurityEvent[]
-  auditLogs      AuditLog[]
+  profile                 UserProfile?
+  roles                   UserRole[]               @relation("UserRoles")
+  grantedRoles            UserRole[]               @relation("RoleGrantedBy")
+  sessions                Session[]
+  securityEvents          SecurityEvent[]
+  auditLogs               AuditLog[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  mfaCredential           MfaCredential?
+  recoveryCodes           RecoveryCode[]
+  ownedCourses            Course[]                 @relation("CourseOwner")
+  lessonsUpdated          Lesson[]                 @relation("LessonUpdatedBy")
+  contentVersions         ContentVersion[]         @relation("ContentVersionAuthor")
+  publications            CoursePublication[]      @relation("PublicationCreatedBy")
+  courseStatusChanges     CourseStatusChange[]     @relation("CourseStatusActor")
 
   @@index([status])
   @@map("users")
@@ -127,16 +136,18 @@ model RolePermission {
 
 /// Session navigateur. Seul le hash SHA-256 du token est stocké (ADR-0004).
 model Session {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String    @map("user_id") @db.Uuid
-  tokenHash   Bytes     @unique @map("token_hash")
-  ip          String?   @db.Inet
-  userAgent   String?   @map("user_agent") @db.VarChar(512)
-  mfaVerified Boolean   @default(false) @map("mfa_verified")
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastSeenAt  DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
-  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
-  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  tokenHash       Bytes     @unique @map("token_hash")
+  ip              String?   @db.Inet
+  userAgent       String?   @map("user_agent") @db.VarChar(512)
+  mfaVerified     Boolean   @default(false) @map("mfa_verified")
+  /// Dernière preuve d'identité (mot de passe ou MFA) : base de la réauthentification récente.
+  authenticatedAt DateTime  @default(now()) @map("authenticated_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt      DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -200,4 +211,328 @@ model FeatureFlag {
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("feature_flags")
+}
+
+/// Jeton de vérification d'email : seul le hash SHA-256 est stocké, usage unique.
+model EmailVerificationToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash Bytes     @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+/// Jeton de réinitialisation de mot de passe : hash SHA-256, usage unique, courte durée.
+model PasswordResetToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash Bytes     @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// Secret TOTP chiffré (AES-256-GCM : iv | tag | ciphertext). enabledAt nul = configuration en attente.
+model MfaCredential {
+  userId          String    @id @map("user_id") @db.Uuid
+  secretEncrypted Bytes     @map("secret_encrypted")
+  enabledAt       DateTime? @map("enabled_at") @db.Timestamptz(3)
+  /// Dernier pas de temps TOTP accepté : empêche le rejeu d'un code (RFC 6238 §5.2).
+  lastUsedStep    BigInt?   @map("last_used_step")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("mfa_credentials")
+}
+
+/// Code de récupération MFA : hash SHA-256 (code aléatoire de 80 bits), usage unique.
+model RecoveryCode {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  Bytes     @unique @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recovery_codes")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 — Catalogue et contenus pédagogiques (voir DATABASE_DESIGN.md §3)
+// ---------------------------------------------------------------------------
+
+enum CourseStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+
+  @@map("course_status")
+}
+
+enum CourseVisibility {
+  PUBLIC
+  UNLISTED
+  PRIVATE
+  RESTRICTED
+
+  @@map("course_visibility")
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+
+  @@map("course_level")
+}
+
+/// Domaine (et sous-domaine via parentId), administrable (FR-CMS-1, FR-CMS-11).
+model Domain {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentId    String?  @map("parent_id") @db.Uuid
+  slug        String   @unique @db.VarChar(80)
+  name        String   @db.VarChar(120)
+  description String?  @db.VarChar(1000)
+  position    Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  parent   Domain?        @relation("DomainTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children Domain[]       @relation("DomainTree")
+  courses  Course[]
+  paths    LearningPath[]
+
+  @@index([parentId, position])
+  @@map("domains")
+}
+
+model Category {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String   @unique @db.VarChar(80)
+  name        String   @db.VarChar(120)
+  description String?  @db.VarChar(1000)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  courses CourseCategory[]
+
+  @@map("categories")
+}
+
+model Tag {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug      String   @unique @db.VarChar(80)
+  name      String   @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  courses CourseTag[]
+
+  @@map("tags")
+}
+
+/// Copie de travail d'un cours. Les apprenants lisent uniquement CoursePublication (instantané figé).
+model Course {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug             String           @unique @db.VarChar(80)
+  title            String           @db.VarChar(160)
+  subtitle         String?          @db.VarChar(255)
+  description      String           @default("") @db.VarChar(10000)
+  level            CourseLevel      @default(BEGINNER)
+  language         String           @default("fr") @db.VarChar(10)
+  objectives       String[]         @default([])
+  prerequisites    String[]         @default([])
+  estimatedMinutes Int              @default(0) @map("estimated_minutes")
+  visibility       CourseVisibility @default(PRIVATE)
+  status           CourseStatus     @default(DRAFT)
+  publishAt        DateTime?        @map("publish_at") @db.Timestamptz(3)
+  /// Retrait du catalogue (archivage). Remis à NULL uniquement par une nouvelle publication.
+  withdrawnAt      DateTime?        @map("withdrawn_at") @db.Timestamptz(3)
+  /// Verrou optimiste : incrémenté à chaque modification de la copie de travail.
+  version          Int              @default(1)
+  domainId         String?          @map("domain_id") @db.Uuid
+  ownerId          String           @map("owner_id") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  domain        Domain?              @relation(fields: [domainId], references: [id], onDelete: SetNull)
+  owner         User                 @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  categories    CourseCategory[]
+  tags          CourseTag[]
+  modules       Module[]
+  lessons       Lesson[]
+  publications  CoursePublication[]
+  statusChanges CourseStatusChange[]
+  paths         LearningPathCourse[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([domainId])
+  @@map("courses")
+}
+
+model CourseCategory {
+  courseId   String @map("course_id") @db.Uuid
+  categoryId String @map("category_id") @db.Uuid
+
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, categoryId])
+  @@index([categoryId])
+  @@map("course_categories")
+}
+
+model CourseTag {
+  courseId String @map("course_id") @db.Uuid
+  tagId    String @map("tag_id") @db.Uuid
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, tagId])
+  @@index([tagId])
+  @@map("course_tags")
+}
+
+model Module {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  position  Int
+  title     String   @db.VarChar(160)
+  summary   String?  @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@unique([courseId, position])
+  @@map("modules")
+}
+
+model Lesson {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId         String   @map("course_id") @db.Uuid
+  moduleId         String   @map("module_id") @db.Uuid
+  position         Int
+  slug             String   @db.VarChar(80)
+  title            String   @db.VarChar(160)
+  estimatedMinutes Int      @default(0) @map("estimated_minutes")
+  /// Blocs validés par le schéma partagé @itcamp/content avant écriture.
+  content          Json     @default("[]")
+  /// Verrou optimiste du contenu (détection de conflits, FR-CMS-8).
+  version          Int      @default(1)
+  updatedById      String?  @map("updated_by_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  course    Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  module    Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  updatedBy User?            @relation("LessonUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  versions  ContentVersion[]
+
+  @@unique([moduleId, position])
+  @@unique([courseId, slug])
+  @@map("lessons")
+}
+
+/// Historique des contenus de leçon : une entrée par enregistrement, restaurable.
+model ContentVersion {
+  id        BigInt   @id @default(autoincrement())
+  lessonId  String   @map("lesson_id") @db.Uuid
+  version   Int
+  title     String   @db.VarChar(160)
+  content   Json
+  authorId  String?  @map("author_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  author User?  @relation("ContentVersionAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@unique([lessonId, version])
+  @@map("content_versions")
+}
+
+/// Instantané publié (structure, métadonnées et contenus). Visible à partir de liveFrom.
+model CoursePublication {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId    String   @map("course_id") @db.Uuid
+  number      Int
+  snapshot    Json
+  liveFrom    DateTime @map("live_from") @db.Timestamptz(3)
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdBy User?  @relation("PublicationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([courseId, number])
+  @@index([courseId, liveFrom(sort: Desc)])
+  @@map("course_publications")
+}
+
+model CourseStatusChange {
+  id         BigInt       @id @default(autoincrement())
+  courseId   String       @map("course_id") @db.Uuid
+  fromStatus CourseStatus @map("from_status")
+  toStatus   CourseStatus @map("to_status")
+  actorId    String?      @map("actor_id") @db.Uuid
+  comment    String?      @db.VarChar(2000)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  actor  User?  @relation("CourseStatusActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([courseId, createdAt(sort: Desc)])
+  @@map("course_status_changes")
+}
+
+/// Parcours : un cours peut appartenir à plusieurs parcours sans duplication (FR-CMS-2).
+model LearningPath {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String   @unique @db.VarChar(80)
+  title       String   @db.VarChar(160)
+  description String   @default("") @db.VarChar(5000)
+  domainId    String?  @map("domain_id") @db.Uuid
+  isPublished Boolean  @default(false) @map("is_published")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  domain  Domain?              @relation(fields: [domainId], references: [id], onDelete: SetNull)
+  courses LearningPathCourse[]
+
+  @@map("learning_paths")
+}
+
+model LearningPathCourse {
+  pathId   String @map("path_id") @db.Uuid
+  courseId String @map("course_id") @db.Uuid
+  position Int
+
+  path   LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  course Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([pathId, courseId])
+  @@unique([pathId, position])
+  @@index([courseId])
+  @@map("learning_path_courses")
 }

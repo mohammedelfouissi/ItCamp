@@ -4,7 +4,9 @@ import { notFound } from 'next/navigation';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { SiteHeader } from '@/components/site-header';
 import { getDirection, routing } from '@/i18n/routing';
+import { getSession } from '@/lib/server-api';
 import '../globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
@@ -38,7 +40,10 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  const t = await getTranslations({ locale, namespace: 'Common' });
+  const [t, session] = await Promise.all([
+    getTranslations({ locale, namespace: 'Common' }),
+    getSession(),
+  ]);
 
   return (
     <html
@@ -53,7 +58,10 @@ export default async function LocaleLayout({
         >
           {t('skipToContent')}
         </a>
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          <SiteHeader session={session} />
+          {children}
+        </NextIntlClientProvider>
       </body>
     </html>
   );

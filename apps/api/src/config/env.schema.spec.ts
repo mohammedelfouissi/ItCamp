@@ -6,6 +6,7 @@ const base = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/itcamp',
   REDIS_URL: 'redis://:pass@localhost:6379/0',
   SESSION_SECRET: 'a'.repeat(48),
+  MFA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
 };
 
 describe('validateEnv', () => {
@@ -32,6 +33,7 @@ describe('validateEnv', () => {
         NODE_ENV: 'production',
         SESSION_SECRET: 'change-me-generate-with-openssl-rand-base64-48',
         API_CORS_ORIGINS: 'https://itcamp.example',
+        WEB_BASE_URL: 'https://itcamp.example',
       }),
     ).toThrow(/SESSION_SECRET: valeur fictive interdite en production/);
   });
@@ -47,7 +49,7 @@ describe('validateEnv', () => {
   });
 
   it("n'affiche jamais la valeur des secrets dans le message d'erreur", () => {
-    const secret = 'super-secret-value';
+    const secret = 'super-secret-value'; // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_secret -- valeur de test fictive
     try {
       validateEnv({ ...base, SESSION_SECRET: secret });
       throw new Error('aurait dû échouer');
@@ -61,7 +63,27 @@ describe('validateEnv', () => {
       ...base,
       NODE_ENV: 'production',
       API_CORS_ORIGINS: 'https://itcamp.example, https://admin.itcamp.example',
+      WEB_BASE_URL: 'https://itcamp.example',
     });
     expect(config.API_CORS_ORIGINS).toHaveLength(2);
+  });
+
+  it('refuse une clé MFA qui ne fait pas 32 octets', () => {
+    expect(() => validateEnv({ ...base, MFA_ENCRYPTION_KEY: 'c2hvcnQ=' })).toThrow(
+      /MFA_ENCRYPTION_KEY/,
+    );
+  });
+
+  it('refuse de désactiver les cookies Secure ou la MFA admin en production', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      API_CORS_ORIGINS: 'https://itcamp.example',
+      WEB_BASE_URL: 'https://itcamp.example',
+    };
+    expect(() => validateEnv({ ...prod, COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE/);
+    expect(() => validateEnv({ ...prod, MFA_REQUIRED_FOR_PRIVILEGED: 'false' })).toThrow(
+      /MFA_REQUIRED_FOR_PRIVILEGED/,
+    );
   });
 });

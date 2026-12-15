@@ -13,6 +13,16 @@ const nextWithoutTsPlugin = nextVitals.map((config) => {
 const config = [
   ...nextWithoutTsPlugin,
   ...createConfig({ tsconfigRootDir: import.meta.dirname }),
+  {
+    // Les gestionnaires d'événements React peuvent être asynchrones (React ignore la promesse).
+    files: ['**/*.tsx'],
+    rules: {
+      '@typescript-eslint/no-misused-promises': [
+        'error',
+        { checksVoidReturn: { attributes: false } },
+      ],
+    },
+  },
   { ignores: ['.next/**', 'next-env.d.ts'] },
 ];
 

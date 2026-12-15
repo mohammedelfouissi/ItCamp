@@ -34,7 +34,8 @@
       "esbuild",
       "sharp",
       "unrs-resolver",
-      "@swc/core"
+      "@swc/core",
+      "argon2"
     ],
     "overrides": {
       "effect@<3.22.1": "^3.22.1"

@@ -1,8 +1,30 @@
+import { NextRequest } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
 import { routing } from './i18n/routing';
+import { buildContentSecurityPolicy, generateNonce } from './lib/csp';
 
-// Next.js 16 : le fichier « proxy » remplace « middleware ». Il gère la négociation de langue.
-export default createMiddleware(routing);
+const handleI18nRouting = createMiddleware(routing);
+
+/**
+ * Next.js 16 : `proxy` remplace `middleware`. Négociation de langue (next-intl) et CSP à nonce :
+ * un nonce par requête, transmis à Next.js par l'en-tête de requête `Content-Security-Policy`
+ * (Next l'applique à ses propres scripts) et renvoyé au navigateur dans la réponse.
+ */
+export default function proxy(request: NextRequest) {
+  const nonce = generateNonce();
+  const forwardedProto = request.headers.get('x-forwarded-proto');
+  const csp = buildContentSecurityPolicy(nonce, {
+    isDev: process.env.NODE_ENV === 'development',
+    https: (forwardedProto ?? request.nextUrl.protocol.replace(':', '')) === 'https',
+  });
+
+  const headers = new Headers(request.headers);
+  headers.set('x-nonce', nonce);
+  headers.set('content-security-policy', csp);
+  const response = handleI18nRouting(new NextRequest(request, { headers }));
+  response.headers.set('content-security-policy', csp);
+  return response;
+}
 
 export const config = {
   matcher: '/((?!api|_next|_vercel|.*\\..*).*)',

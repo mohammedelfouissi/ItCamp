@@ -24,7 +24,8 @@ const content = readFileSync(path.join(root, '.env.example'), 'utf8')
   .replace(/^(DATABASE_URL=postgresql:\/\/itcamp:)[^@]*/m, (_m, p1) => `${p1}${pg}`)
   .replace(/^REDIS_PASSWORD=.*$/m, `REDIS_PASSWORD=${redis}`)
   .replace(/^(REDIS_URL=redis:\/\/:)[^@]*/m, (_m, p1) => `${p1}${redis}`)
-  .replace(/^SESSION_SECRET=.*$/m, `SESSION_SECRET=${secret(48)}`);
+  .replace(/^SESSION_SECRET=.*$/m, `SESSION_SECRET=${secret(48)}`)
+  .replace(/^MFA_ENCRYPTION_KEY=.*$/m, `MFA_ENCRYPTION_KEY=${randomBytes(32).toString('base64')}`);
 
 const placeholders = content
   .split(/\r?\n/)

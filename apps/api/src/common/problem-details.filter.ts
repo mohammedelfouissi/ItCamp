@@ -16,6 +16,8 @@ export interface ProblemDetails {
   detail?: string;
   instance?: string;
   requestId?: string;
+  /** Code stable exploitable par le client (ex. `mfa_required`, `rate_limited`). */
+  code?: string;
   errors?: string[];
 }
 
@@ -34,14 +36,26 @@ const TITLES: Partial<Record<number, string>> = {
   503: 'Service Unavailable',
 };
 
-function extractMessages(response: string | object): { detail?: string; errors?: string[] } {
+const CODE_PATTERN = /^[a-z][a-z0-9_]{1,63}$/;
+
+function extractMessages(response: string | object): {
+  detail?: string;
+  errors?: string[];
+  code?: string;
+} {
   if (typeof response === 'string') return { detail: response };
-  const message = (response as { message?: unknown }).message;
+  const { message, code } = response as { message?: unknown; code?: unknown };
+  const safeCode = typeof code === 'string' && CODE_PATTERN.test(code) ? code : undefined;
   if (Array.isArray(message)) {
-    return { detail: 'La requête contient des données invalides.', errors: message.map(String) };
+    return {
+      detail: 'La requête contient des données invalides.',
+      errors: message.map(String),
+      ...(safeCode ? { code: safeCode } : {}),
+    };
   }
-  if (typeof message === 'string') return { detail: message };
-  return {};
+  if (typeof message === 'string')
+    return { detail: message, ...(safeCode ? { code: safeCode } : {}) };
+  return safeCode ? { code: safeCode } : {};
 }
 
 /**
@@ -61,10 +75,13 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
     let detail: string | undefined = 'Une erreur inattendue est survenue.';
     let errors: string[] | undefined;
+    let code: string | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
-      ({ detail, errors } = extractMessages(exception.getResponse()));
+      ({ detail, errors, code } = extractMessages(exception.getResponse()));
+      const retryAfter = (exception as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+      if (typeof retryAfter === 'number') response.setHeader('Retry-After', String(retryAfter));
       if (status >= 500) detail = 'Une erreur inattendue est survenue.';
     } else if (isBodyParserError(exception)) {
       status = exception.status;
@@ -88,6 +105,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       ...(detail ? { detail } : {}),
       instance: request.originalUrl?.split('?')[0],
       ...(request.id ? { requestId: request.id } : {}),
+      ...(code ? { code } : {}),
       ...(errors ? { errors } : {}),
     };
 
