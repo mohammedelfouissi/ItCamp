@@ -1,3 +1,4 @@
+import { watchUrl } from './media.js';
 import type { ContentBlock } from './blocks.js';
 
 /**
@@ -99,6 +100,15 @@ function blockToMarkdown(b: ContentBlock): string {
       return `[${b.title}](${b.url})${b.description ? ` — ${b.description}` : ''}`;
     case 'keyboard':
       return `${b.keys.map((k) => `\`${k}\``).join(' + ')} : ${b.description}`;
+    // Les médias internes ne sont pas exportables en Markdown autonome : on garde une trace lisible.
+    case 'video':
+      return `> Vidéo (média ${b.mediaId})${b.caption ? ` — ${b.caption}` : ''}`;
+    case 'image':
+      return `> Image (média ${b.mediaId}) — ${b.alt}`;
+    case 'file':
+      return `> Fichier (média ${b.mediaId}) — ${b.label}`;
+    case 'embed':
+      return `[${b.title}](${watchUrl(b.provider, b.videoId)})`;
   }
 }
 

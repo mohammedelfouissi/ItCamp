@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
@@ -71,4 +73,23 @@ export async function signIn(page: Page, email: string) {
   await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page).toHaveURL(/\/fr\/account$/);
+}
+
+export const API_DIR = path.resolve(__dirname, '../../api');
+
+/** Attribution d'un rôle par l'outil d'administration en ligne de commande, comme en exploitation. */
+export function grantRole(email: string, role: string) {
+  execFileSync(
+    process.execPath,
+    [
+      '--env-file-if-exists=../../.env',
+      'dist/cli/grant-role.js',
+      '--email',
+      email,
+      '--role',
+      role,
+      '--confirm',
+    ],
+    { cwd: API_DIR, stdio: 'pipe' },
+  );
 }

@@ -26,6 +26,19 @@ const base = { id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/) };
 const block = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
   z.strictObject({ ...base, type: z.literal(type), ...shape });
 
+const mediaId = z.uuid();
+
+/**
+ * Fournisseurs vidéo approuvés (FR-MED-2, SR-SSRF). Seul l'identifiant est stocké : l'URL d'intégration est
+ * reconstruite côté client vers un domaine fixe, et le serveur ne récupère jamais d'URL fournie par un auteur.
+ */
+export const EMBED_PROVIDERS = ['youtube', 'vimeo'] as const;
+export type EmbedProvider = (typeof EMBED_PROVIDERS)[number];
+export const EMBED_ID_PATTERNS: Record<EmbedProvider, RegExp> = {
+  youtube: /^[A-Za-z0-9_-]{11}$/,
+  vimeo: /^\d{6,12}$/,
+};
+
 export const CALLOUT_TONES = ['info', 'tip', 'warning', 'danger', 'success'] as const;
 
 export const blockSchemas = [
@@ -82,6 +95,19 @@ export const blockSchemas = [
   block('keyboard', {
     keys: items(z.string().regex(/^[\p{L}\p{N} +\-_.,/]{1,20}$/u), 6),
     description: line(),
+  }),
+  // --- Phase 4 : médias. `mediaId` désigne un média de la médiathèque ; l'API vérifie qu'il existe, que
+  // l'auteur y a droit et qu'il est disponible avant la relecture.
+  block('video', { mediaId, caption: z.string().max(300).optional() }),
+  block('image', { mediaId, alt: line(300), caption: z.string().max(300).optional() }),
+  block('file', { mediaId, label: line(120) }),
+  block('embed', {
+    provider: z.enum(EMBED_PROVIDERS),
+    videoId: z.string().max(20),
+    title: line(160),
+  }).refine((b) => EMBED_ID_PATTERNS[b.provider].test(b.videoId), {
+    message: 'identifiant de vidéo invalide pour ce fournisseur',
+    path: ['videoId'],
   }),
 ] as const;
 

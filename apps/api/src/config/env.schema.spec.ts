@@ -7,6 +7,8 @@ const base = {
   REDIS_URL: 'redis://:pass@localhost:6379/0',
   SESSION_SECRET: 'a'.repeat(48),
   MFA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  S3_ACCESS_KEY_ID: 'itcamp',
+  S3_SECRET_ACCESS_KEY: 'b'.repeat(32),
 };
 
 describe('validateEnv', () => {
@@ -84,6 +86,31 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...prod, COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE/);
     expect(() => validateEnv({ ...prod, MFA_REQUIRED_FOR_PRIVILEGED: 'false' })).toThrow(
       /MFA_REQUIRED_FOR_PRIVILEGED/,
+    );
+  });
+  it('exige des URLs présignées en HTTPS et un secret S3 réel en production', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      WEB_BASE_URL: 'https://itcamp.example',
+      API_CORS_ORIGINS: 'https://itcamp.example',
+    };
+    expect(() => validateEnv(prod)).toThrow(/S3_PUBLIC_ENDPOINT/);
+    expect(() =>
+      validateEnv({
+        ...prod,
+        S3_PUBLIC_ENDPOINT: 'https://media.itcamp.example',
+        S3_SECRET_ACCESS_KEY: 'change-me-change-me',
+      }),
+    ).toThrow(/S3_SECRET_ACCESS_KEY/);
+    expect(
+      validateEnv({ ...prod, S3_PUBLIC_ENDPOINT: 'https://media.itcamp.example' }).S3_BUCKET_MEDIA,
+    ).toBe('itcamp-media');
+  });
+
+  it('borne la validité des URLs présignées à 15 minutes', () => {
+    expect(() => validateEnv({ ...base, S3_PRESIGN_SECONDS: '3600' })).toThrow(
+      /S3_PRESIGN_SECONDS/,
     );
   });
 });

@@ -27,6 +27,7 @@ const PERMISSIONS: Record<string, readonly string[]> = {
     'category:manage',
     'course:publish',
     'audit:read',
+    'media:manage',
   ],
   super_admin: [
     'role:assign:admin',

@@ -42,3 +42,14 @@ USER node
 EXPOSE 4000
 STOPSIGNAL SIGTERM
 CMD ["node", "dist/main.js"]
+
+# Worker des médias : même code, FFmpeg en plus (paquet Debian signé), pas de port exposé.
+FROM ${NODE_IMAGE} AS worker
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=root:root /out ./
+USER node
+STOPSIGNAL SIGTERM
+CMD ["node", "dist/worker.js"]

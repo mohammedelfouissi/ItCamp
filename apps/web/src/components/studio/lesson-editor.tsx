@@ -460,8 +460,19 @@ export function LessonEditor({ initial }: { initial: AuthoringLesson }) {
                 <FieldEditor
                   key={spec.name}
                   spec={spec}
-                  value={(block as Record<string, unknown>)[spec.name]}
-                  onChange={(value) => updateBlock(index, { ...block, [spec.name]: value })}
+                  value={
+                    spec.kind === 'embed' && block.type === 'embed'
+                      ? { provider: block.provider, videoId: block.videoId }
+                      : (block as Record<string, unknown>)[spec.name]
+                  }
+                  onChange={(value) =>
+                    updateBlock(
+                      index,
+                      spec.kind === 'embed'
+                        ? { ...block, ...(value as object) }
+                        : { ...block, [spec.name]: value },
+                    )
+                  }
                 />
               ))}
             </li>

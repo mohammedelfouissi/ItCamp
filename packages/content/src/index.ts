@@ -3,3 +3,4 @@ export * from './inline.js';
 export * from './markdown.js';
 export * from './slug.js';
 export * from './workflow.js';
+export * from './media.js';

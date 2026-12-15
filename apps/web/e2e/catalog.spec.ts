@@ -1,8 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import path from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { generate } from 'otplib';
-import { expectAccessible, signIn, signUp, watchCsp } from './helpers';
+import { expectAccessible, grantRole, signIn, signUp, watchCsp } from './helpers';
 
 /**
  * Phase 3 de bout en bout dans le navigateur : un formateur crée et rédige un cours, un relecteur tiers
@@ -10,24 +8,6 @@ import { expectAccessible, signIn, signUp, watchCsp } from './helpers';
  * l'outil d'administration en ligne de commande (`grant-role`), comme en exploitation.
  */
 const RUN = Date.now().toString(36);
-const API_DIR = path.resolve(__dirname, '../../api');
-
-function grantRole(email: string, role: string) {
-  execFileSync(
-    process.execPath,
-    [
-      '--env-file-if-exists=../../.env',
-      'dist/cli/grant-role.js',
-      '--email',
-      email,
-      '--role',
-      role,
-      '--confirm',
-    ],
-    { cwd: API_DIR, stdio: 'pipe' },
-  );
-}
-
 /** Rôle privilégié : activation de la MFA depuis « Mon compte », code TOTP calculé à partir de la clé affichée. */
 async function enrollMfa(page: Page) {
   await page.goto('/fr/account');

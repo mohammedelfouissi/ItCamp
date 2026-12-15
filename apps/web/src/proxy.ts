@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
 import { routing } from './i18n/routing';
-import { buildContentSecurityPolicy, generateNonce } from './lib/csp';
+import { buildContentSecurityPolicy, generateNonce, originOf } from './lib/csp';
 
 const handleI18nRouting = createMiddleware(routing);
 
@@ -16,6 +16,8 @@ export default function proxy(request: NextRequest) {
   const csp = buildContentSecurityPolicy(nonce, {
     isDev: process.env.NODE_ENV === 'development',
     https: (forwardedProto ?? request.nextUrl.protocol.replace(':', '')) === 'https',
+    // Origine du stockage des médias (URLs présignées), lue à l'exécution : jamais incluse dans le build.
+    mediaOrigin: originOf(process.env.MEDIA_PUBLIC_ORIGIN),
   });
 
   const headers = new Headers(request.headers);

@@ -1,4 +1,4 @@
-# CI ItCamp — Phases 1-2 : installation reproductible, lint, typecheck, tests (unitaires + e2e sur vrais services),
+# CI ItCamp — Phases 1-4 : installation reproductible, lint, typecheck, tests (unitaires + e2e sur vrais services),
 # build, analyse des dépendances, détection de secrets, SAST, construction et scan des images.
 name: CI
 
@@ -45,6 +45,16 @@ jobs:
         ports: ['1025:1025', '8025:8025']
         options: >-
           --health-cmd "/mailpit readyz" --health-interval 5s --health-timeout 3s --health-retries 20
+      clamav:
+        image: clamav/clamav:1.5.5
+        ports: ['3310:3310']
+        env:
+          CLAMD_CONF_StreamMaxLength: 2100M
+          CLAMD_CONF_MaxFileSize: 2100M
+          CLAMD_CONF_MaxScanSize: 2100M
+        options: >-
+          --health-cmd "clamdcheck.sh" --health-interval 15s --health-timeout 10s --health-retries 40
+          --health-start-period 60s
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://itcamp:ci-only-password@localhost:5432/itcamp?schema=public
@@ -56,6 +66,11 @@ jobs:
       SMTP_PORT: '1025'
       MAIL_FROM: 'ItCamp CI <no-reply@itcamp.local>'
       MAILPIT_API_URL: http://localhost:8025
+      S3_ENDPOINT: http://localhost:8333
+      S3_ACCESS_KEY_ID: itcamp-ci
+      CLAMAV_HOST: localhost
+      # Les tests e2e de transcodage échouent (au lieu d'être ignorés) si FFmpeg manque.
+      REQUIRE_FFMPEG: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -67,6 +82,18 @@ jobs:
           cache: pnpm
       - name: Clé MFA éphémère (générée à chaque exécution, jamais stockée)
         run: echo "MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - name: Stockage objet S3 (SeaweedFS) avec un secret éphémère
+        run: |
+          S3_SECRET="$(openssl rand -hex 24)"
+          echo "::add-mask::$S3_SECRET"
+          echo "S3_SECRET_ACCESS_KEY=$S3_SECRET" >> "$GITHUB_ENV"
+          docker run -d --name seaweedfs -p 8333:8333 \
+            -e AWS_ACCESS_KEY_ID=itcamp-ci -e AWS_SECRET_ACCESS_KEY="$S3_SECRET" \
+            chrislusf/seaweedfs:4.58 server -s3 -dir=/data -master.telemetry=false -volume.max=0
+          for i in $(seq 1 60); do curl -fsS http://localhost:8333/healthz >/dev/null 2>&1 && exit 0; sleep 2; done
+          docker logs seaweedfs; exit 1
+      - name: FFmpeg (paquet Ubuntu)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
       - name: Installation reproductible
         run: pnpm install --frozen-lockfile
       - name: Génération du client Prisma et build des packages
@@ -137,6 +164,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build API
         run: docker build -f infrastructure/docker/api/Dockerfile --target runtime -t itcamp-api:ci .
+      - name: Build worker (FFmpeg)
+        run: docker build -f infrastructure/docker/api/Dockerfile --target worker -t itcamp-worker:ci .
       - name: Build web
         run: docker build -f infrastructure/docker/web/Dockerfile -t itcamp-web:ci .
       - name: Scan Trivy (bloquant sur CRITICAL)
@@ -144,6 +173,14 @@ jobs:
         with:
           scan-type: image
           image-ref: itcamp-api:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Scan Trivy worker
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: itcamp-worker:ci
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: '1'

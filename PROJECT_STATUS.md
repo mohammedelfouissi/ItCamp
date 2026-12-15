@@ -45,7 +45,7 @@ Bugs trouvés par les nouveaux tests et corrigés : `prepareBlocks` plantait sur
 
 ### Reste ouvert
 - P3-09 visibilités PRIVATE/RESTRICTED (Phase 5), P3-10 recherche plein texte, P3-11 compétences/prérequis/roadmaps.
-- ADR-0009 (éditeur maison au lieu de Tiptap) à valider par l'utilisateur.
+- ADR-0009 (éditeur maison au lieu de Tiptap) validé par l'utilisateur le 2026-12-15.
 - CI GitHub de la Phase 3 non encore observée (s'exécutera à l'ouverture d'une PR).
 - Prochaine phase : Phase 4 (médias) selon ROADMAP.md.
 

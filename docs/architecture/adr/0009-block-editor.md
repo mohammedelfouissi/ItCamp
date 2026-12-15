@@ -1,5 +1,5 @@
 # ADR-0009 — Éditeur de leçons par blocs maison plutôt que Tiptap
-Statut : accepté — 2026-12-15 (à valider par le porteur du projet ; le backlog initial mentionnait Tiptap)
+Statut : accepté — 2026-12-15, validé par le porteur du projet (le backlog initial mentionnait Tiptap)
 
 ## Contexte
 Les leçons sont rédigées par des formateurs et lues par tous les apprenants : le contenu des auteurs est une
