@@ -5,13 +5,57 @@ réellement observés ; rien n'est extrapolé.
 
 ## Phase actuelle
 
-**Phase 4 — Médias : TERMINÉE (2026-12-15)** sur la branche `feat/phase-4-media` (issue de `feat/phase-3-catalog`).
-**Travail en pause** à la demande de l'utilisateur après la Phase 4. Prochaine phase : Phase 5 (apprentissage).
+**Phase 5 — Expérience apprenant : TERMINÉE (2026-12-15)** sur la branche `feat/phase-5-learning` (issue de
+`feat/phase-4-media` après fusion de `main`). **Développement en pause** à la demande de l'utilisateur après la
+Phase 5. Prochaine phase : Phase 6 (évaluation : quiz, exercices, révision).
 
 État des branches et PR (GitHub) :
-- PR #8 `feat/phase-2-identity` : CI verte, à fusionner par l'utilisateur.
-- PR #9 `feat/phase-3-catalog` : le job SAST (Semgrep) échouait ; corrigé par le commit d91fc33 (voir ci-dessous).
-- `feat/phase-4-media` : poussée, pas de PR (à ouvrir sur demande, après fusion des Phases 2 et 3).
+- PR #8 (Phase 2) et PR #9 (Phase 3) : fusionnées dans `main` par l'utilisateur le 2026-12-15.
+- `feat/phase-4-media` : poussée, pas de PR.
+- `feat/phase-5-learning` : poussée, pas de PR ; contient aussi la Phase 4. Ouvrir une seule PR vers `main` depuis
+  cette branche suffit (ou d'abord celle de la Phase 4).
+- PR Dependabot #1 à #7 : toujours en échec, non traitées.
+
+### Phase 5 — livré (ADR-0011)
+- Visibilités : RESTRICTED (sommaire public, leçons aux inscrits) et PRIVATE (404 sauf inscrits) désormais
+  publiables ; accès accordé ou retiré par email par l'équipe du cours, depuis l'atelier, journalisé.
+- Inscription libre aux cours PUBLIC/UNLISTED, désinscription (progression conservée), progression par leçon
+  (part lue, position vidéo, leçon terminée), achèvement automatique du cours, tableau de bord « Mon apprentissage »
+  avec reprise et chiffres réels.
+- Lecteur vidéo : reprise à la position enregistrée sur le serveur (tous appareils) pour un inscrit, sinon locale.
+- Notes privées ancrées (leçon, section, instant vidéo), recherche, modification, export Markdown/JSON.
+- Favoris (cours ou leçon) et collections.
+- Recherche globale `/search` et champ de recherche dans l'en-tête : PostgreSQL plein texte FR/EN + `pg_trgm`
+  (fautes de frappe), filtrée par permissions dans la requête SQL, extraits surlignés sans HTML, limite par IP.
+- Roadmaps : dépendances entre cours d'un parcours (cycles refusés), ordre topologique, vue React Flow
+  (`@xyflow/react` 13, MIT) doublée d'une liste « Étape par étape » accessible ; éditeur dans l'administration
+  (glisser-déposer, liaison à la souris ou formulaire au clavier).
+- Traductions FR/EN/AR de tous les écrans et codes d'erreur.
+
+### Résultats mesurés Phase 5 (2026-12-15, Windows 10, Node 26.15.0, services du docker-compose)
+| Commande | Résultat |
+|---|---|
+| `prisma migrate deploy` sur une base vierge temporaire puis `prisma migrate diff --exit-code` | 9 migrations appliquées, aucune différence ; `pg_trgm`, trigger et 11 contraintes CHECK présents (base supprimée ensuite) |
+| `pnpm test` | content 29, API 37, web 32 tests passés |
+| `pnpm --filter @itcamp/api test:e2e` (Windows) | 47 passés, 2 ignorés (FFmpeg absent sous Windows), dont 7 nouveaux pour la Phase 5 |
+| `pnpm --filter @itcamp/web test:e2e` (Playwright + axe, Chrome) | 12/12 passés, dont le parcours apprenant complet (inscription, leçon terminée, note, favori, tableau de bord, notes, collection, recherche, roadmap), sans violation CSP ni axe |
+| typecheck et lint (API, web) | OK |
+| Semgrep (règles et exclusions de la CI, sur un export propre du commit) | 0 alerte |
+| Gitleaks (historique, 13 commits) | aucune fuite |
+| `pnpm audit` | 0 vulnérabilité |
+| `docker compose up --build -d` | OK ; migrate exit 0 (9 migrations, aucune en attente) ; api healthy ; worker démarré ; `/fr/catalog` et `/fr/search?q=python` 200 |
+
+Point relevé : un avertissement de dépréciation `pg` (« client.query() when the client is already executing a
+query ») apparaît pendant les tests. La trace pointe vers l'interpréteur de requêtes de Prisma 7.10.1
+(`PgTransaction.performIO` d'`@prisma/adapter-pg`), pas vers le code d'ItCamp ; à suivre lors de la mise à jour
+de Prisma (bloquant seulement avec `pg` 9).
+
+### Reste ouvert
+- CI GitHub des Phases 4 et 5 non encore observée (pas de PR) ; transcodage vidéo non retesté sous Linux pour la Phase 5.
+- P5-10 (langue de requête, synonymes), P5-11 (compétences), P4-09, P4-10, SC-01 (voir BACKLOG).
+
+### Phase 4 — résumé
+Médias livrés (ADR-0010) ; résultats mesurés ci-dessous.
 
 ### Correctif Semgrep (Phase 3, commit d91fc33)
 Semgrep signalait 2 alertes bloquantes réelles, reproduites en local sur un export propre du commit b58f352 :
@@ -52,10 +96,8 @@ avant ces lignes.
 Régressions trouvées par la suite complète et corrigées : test de configuration production (endpoint S3 public
 HTTPS désormais exigé) ; cases à cocher de l'atelier sous 24 px (axe `target-size`), agrandies.
 
-### Reste ouvert
-- CI GitHub de la Phase 4 non encore observée (pas de PR) ; transcodage vidéo non testé sous Windows (pas de FFmpeg).
+### Reste ouvert (Phase 4)
 - P4-09 transcriptions (Phase 7), P4-10 quotas de stockage et écran d'administration de la quarantaine.
-- P3-09, P3-10, P3-11 (voir BACKLOG).
 
 ### Correctif CI (Phase 2, commit c18d9af)
 Le job « Lint, typecheck, tests, build » échouait sur GitHub à l'étape Playwright : les tests e2e de l'API,
@@ -164,6 +206,13 @@ pnpm --filter @itcamp/api test:e2e
 pnpm --filter @itcamp/web build
 pnpm audit                        # puis override effect
 docker compose build api migrate / docker compose up --build -d
+# Phase 5
+pnpm --filter @itcamp/database exec prisma migrate dev --create-only --name phase5_learning   # puis SQL manuel
+pnpm --filter @itcamp/database exec prisma migrate deploy
+DATABASE_URL=<base vierge temporaire> prisma migrate deploy && prisma migrate diff --exit-code
+pnpm --filter @itcamp/api test:e2e ; pnpm --filter @itcamp/web exec playwright test
+docker run semgrep/semgrep semgrep scan <règles de la CI>   # sur `git archive HEAD`
+docker run zricethezav/gitleaks git /repo
 ```
 
 ## Résultats réels des tests
@@ -268,5 +317,6 @@ Gitleaks (exécuté localement en mode dossier) : 16 détections, **toutes dans 
 
 ## Prochaine action
 
-En pause. À la reprise : fusion des PR #8 (Phase 2) puis #9 (Phase 3) par l'utilisateur, PR de la Phase 4 sur
-demande, puis Phase 5 (apprentissage : tableau de bord, inscriptions, progression).
+En pause après la Phase 5. À la reprise : ouvrir la PR de `feat/phase-5-learning` vers `main` (elle inclut la
+Phase 4) et observer la CI GitHub, traiter les PR Dependabot en échec, puis Phase 6 (évaluation : quiz, exercices,
+révision espacée).

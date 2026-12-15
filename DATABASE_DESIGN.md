@@ -164,6 +164,23 @@ erDiagram
 - `flashcards` porte l'état FSRS (`stability`, `difficulty`, `due_at`, `state`, `reps`, `lapses`) ; index `(owner_id, due_at)`.
 - `certificates.public_code` UNIQUE (identifiant non devinable, 128 bits).
 
+### 5.1 Implémentation Phase 5 (apprentissage)
+
+- `enrollments (user_id, course_id)` UNIQUE ; `status` ACTIVE/COMPLETED/WITHDRAWN, `source` SELF/GRANTED.
+  CHECK : `completed_at` renseigné si et seulement si COMPLETED ; `granted_by_id` seulement si GRANTED.
+  Index `(user_id, last_activity_at DESC)` pour le tableau de bord.
+- `lesson_progress (enrollment_id, lesson_id)` UNIQUE ; `read_percent` 0–100, `video_seconds` 0–86 400 ;
+  `lesson_id` sans clé étrangère (la leçon peut disparaître d'une version publiée, la progression reste).
+- `notes` : `body` non vide (≤ 5 000), ancrage section (`block_id`) ou vidéo seulement avec une leçon.
+- `collections (user_id, name)` UNIQUE ; `bookmarks (user_id, course_id, lesson_key)` UNIQUE, `lesson_key` = '' (cours)
+  ou UUID ; suppression d'une collection → favoris conservés (`SET NULL`).
+- `learning_path_courses` reçoit `x`, `y` (tous deux nuls ou renseignés) ; `roadmap_edges (path_id, from, to)` avec
+  clés étrangères composites vers les cours du parcours, sans boucle (CHECK) ; l'absence de cycle est vérifiée par
+  l'API (tri topologique).
+- `search_documents` : un document par cours et par leçon de la dernière publication en ligne, `search tsvector`
+  calculé par trigger (config `french`, `english` ou `simple`, titre poids A, corps poids B), index GIN plein texte
+  et GIN `gin_trgm_ops` sur le titre. Extension `pg_trgm`.
+
 ## 6. IA (Phase 7)
 
 `ai_documents` (source, version, `visibility`, `course_id`) → `document_chunks` (texte, position, ACL dénormalisée) →

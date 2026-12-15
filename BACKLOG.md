@@ -51,9 +51,9 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 | P3-06 | Éditeur de leçons par blocs (sauvegarde auto, annuler/rétablir, conflits, versions, import/export Markdown) — ADR-0009 | 13 | DONE |
 | P3-07 | Administration de la taxonomie et des parcours (auditée) | 5 | DONE |
 | P3-08 | Tests : 12 e2e API (IDOR, workflow, conflits, append-only), 5 unitaires web (rendu sûr), Playwright + axe du parcours éditorial complet FR/AR | 5 | DONE |
-| P3-09 | Visibilités PRIVATE/RESTRICTED et inscription aux cours | 3 | TODO (Phase 5 : dépend des inscriptions) |
-| P3-10 | Recherche plein texte du catalogue (ADR-0008) ; actuellement filtre `contains` insensible à la casse | 5 | TODO |
-| P3-11 | Compétences, prérequis entre cours, roadmaps (nœuds/arêtes) prévus au DATABASE_DESIGN | 5 | TODO |
+| P3-09 | Visibilités PRIVATE/RESTRICTED et inscription aux cours | 3 | DONE (Phase 5, P5-02) |
+| P3-10 | Recherche plein texte du catalogue (ADR-0008) | 5 | DONE (Phase 5, P5-06 ; le filtre `q` du catalogue reste un `contains`) |
+| P3-11 | Compétences, prérequis entre cours, roadmaps (nœuds/arêtes) prévus au DATABASE_DESIGN | 5 | DONE pour prérequis et roadmaps (P5-07) ; compétences : TODO (P5-11) |
 
 ## Phase 4 — Médias
 
@@ -69,6 +69,22 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 | P4-08 | Tests : 9 e2e API médias (dont 2 FFmpeg, obligatoires en CI), unitaires web, Playwright du parcours médias | 5 | DONE |
 | P4-09 | Transcriptions automatiques (prévu avec l'IA, Phase 7) | 5 | TODO |
 | P4-10 | Quotas de stockage par formateur et tableau d'administration de la quarantaine | 3 | TODO |
+
+## Phase 5 — Expérience apprenant
+
+| ID | Élément | Pts | Statut |
+|----|---------|-----|--------|
+| P5-01 | Modèle : inscriptions, progression par leçon, notes, collections, favoris, arêtes de roadmap, documents de recherche ; contraintes CHECK, trigger tsvector, `pg_trgm` | 8 | DONE |
+| P5-02 | Visibilités (ADR-0011) : PUBLIC, UNLISTED, RESTRICTED (sommaire public, leçons aux inscrits), PRIVATE (404 sauf inscrits) ; accès accordé/retiré par l'équipe du cours, audité | 5 | DONE |
+| P5-03 | Inscription, désinscription, progression (part lue, position vidéo, leçon terminée), achèvement du cours, tableau de bord « Reprendre » | 8 | DONE |
+| P5-04 | Notes privées ancrées (cours, leçon, section, instant vidéo), recherche, export Markdown/JSON | 5 | DONE |
+| P5-05 | Favoris (cours ou leçon) et collections | 3 | DONE |
+| P5-06 | Recherche globale filtrée par permissions : plein texte FR/EN + trigrammes, extraits sans HTML, limite par IP | 8 | DONE |
+| P5-07 | Roadmaps : dépendances entre cours d'un parcours sans cycle, ordre topologique, React Flow + liste accessible, éditeur admin souris et clavier | 8 | DONE |
+| P5-08 | Web : pages cours, leçon (suivi, reprise vidéo multi-appareils, notes), tableau de bord, notes, favoris, recherche, parcours ; FR/EN/AR | 13 | DONE |
+| P5-09 | Tests : 7 e2e API (IDOR notes/favoris, visibilités, cycles, recherche), unitaires, Playwright du parcours apprenant avec axe et CSP | 5 | DONE |
+| P5-10 | Recherche : sélection de la langue par requête, synonymes, recherche dans les notes en plein texte | 3 | TODO |
+| P5-11 | Compétences et objectifs rattachés aux cours | 5 | TODO |
 
 ## Chaîne logicielle (transverse)
 

@@ -132,4 +132,8 @@ l'altération. Identifiant de corrélation propagé (`X-Request-Id`).
 | Upload malveillant | SR-FILE | Bucket de quarantaine privé, ClamAV avant toute lecture, type réel par octets magiques, liste blanche, tailles max, images ré-encodées sans métadonnées, noms générés, URLs signées ≤ 15 min | `media.e2e-spec.ts`, `media.spec.ts` (Playwright) | ✅ Phase 4 | Faible |
 | SSRF via vidéos externes | SR-SSRF | Aucune requête serveur : URL analysée localement, YouTube/Vimeo seulement, iframe sandbox + `frame-src` | `media.test.ts` (content), `block-renderer.test.tsx`, `media.spec.ts` | ✅ Phase 4 | Faible |
 | Accès aux médias d'autrui | SR-AZ-2 | Propriétaire ou `media:manage` ; lecture via publication en ligne ou relecture ; 404 sinon | `media.e2e-spec.ts` | ✅ Phase 4 | Faible |
+| IDOR sur notes, favoris, progression | SR-AZ-2 | Requêtes filtrées par l'utilisateur de session, 404 pour l'objet d'autrui | `learning.e2e-spec.ts` | ✅ Phase 5 | Faible |
+| Accès aux cours fermés | SR-AZ-1/2 | Visibilités RESTRICTED/PRIVATE (ADR-0011), accès accordé par l'équipe et audité | `learning.e2e-spec.ts`, `learning.spec.ts` (Playwright) | ✅ Phase 5 | Faible |
+| Fuite par la recherche | SR-AZ-2, SR-VAL | Filtre de visibilité en SQL, extraits sans HTML (marqueurs de contrôle rendus en `<mark>`), paramètres liés | `learning.e2e-spec.ts`, `roadmap.test.ts` | ✅ Phase 5 | Faible |
+| Abus de la recherche | SR-DOS | Limite par IP, longueur de requête et nombre de résultats bornés | `learning.e2e-spec.ts` | ✅ Phase 5 | Faible |
 | Prompt injection | SR-AI | Cloisonnement du contexte | à écrire | Phase 7 | — |
