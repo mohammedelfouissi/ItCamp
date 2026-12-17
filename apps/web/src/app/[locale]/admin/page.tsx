@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AuditPanel, UsersPanel } from '@/components/admin/admin-panels';
+import { CertificateRevokePanel } from '@/components/admin/certificate-revoke';
 import { Link } from '@/i18n/navigation';
 import { requireUser, resolveLocale } from '@/lib/page-helpers';
 
@@ -12,7 +13,8 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
   const { user } = await requireUser(locale);
   const canReadUsers = user.permissions.includes('user:read');
   const canReadAudit = user.permissions.includes('audit:read');
-  if (!canReadUsers && !canReadAudit) notFound();
+  const canRevoke = user.permissions.includes('certificate:revoke');
+  if (!canReadUsers && !canReadAudit && !canRevoke) notFound();
   const t = await getTranslations('Admin');
   return (
     <main id="main" className="mx-auto max-w-6xl space-y-6 px-4 py-12 sm:px-6">
@@ -31,6 +33,7 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
           canAssign={user.permissions.includes('role:assign:basic')}
         />
       ) : null}
+      {canRevoke ? <CertificateRevokePanel /> : null}
       {canReadAudit ? <AuditPanel /> : null}
     </main>
   );

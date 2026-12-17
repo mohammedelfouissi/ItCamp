@@ -10,9 +10,10 @@ export const dynamic = 'force-dynamic';
 export default async function DashboardPage({ params }: { params: Promise<{ locale: string }> }) {
   const locale = await resolveLocale(params);
   await requireUser(locale);
-  const [result, t] = await Promise.all([
+  const [result, t, tAssessment] = await Promise.all([
     serverApiJson<Dashboard>('/learning/dashboard'),
     getTranslations('Learning'),
+    getTranslations('Assessment'),
   ]);
   if (!result.ok) throw new Error('dashboard_unavailable');
   const { items, stats } = result.data;
@@ -79,6 +80,12 @@ export default async function DashboardPage({ params }: { params: Promise<{ loca
         </Link>
         <Link href="/paths" className="text-primary underline">
           {t('browsePaths')}
+        </Link>
+        <Link href="/flashcards" className="text-primary underline">
+          {tAssessment('flashcards')}
+        </Link>
+        <Link href="/certificates" className="text-primary underline">
+          {tAssessment('myCertificates')}
         </Link>
       </nav>
       <section aria-labelledby="in-progress" className="space-y-3">

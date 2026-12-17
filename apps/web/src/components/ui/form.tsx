@@ -178,6 +178,23 @@ const KNOWN_CODES = new Set([
   'limit_reached',
   'duplicate_course',
   'not_found',
+  'enrollment_required',
+  'not_enrolled',
+  'name_taken',
+  'invalid_question',
+  'invalid_rubric',
+  'invalid_grade',
+  'invalid_answer',
+  'attempt_expired',
+  'attempt_closed',
+  'attempts_exhausted',
+  'quiz_empty',
+  'empty_submission',
+  'invalid_github_url',
+  'already_accepted',
+  'certificate_not_eligible',
+  'invalid_certificate_name',
+  'already_revoked',
 ]);
 
 /** Traduit une erreur d'API en message lisible ; aucun détail technique n'est affiché. */

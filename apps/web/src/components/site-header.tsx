@@ -66,6 +66,13 @@ export async function SiteHeader({ session }: { session: SessionState }) {
                   </Link>
                 </li>
               ) : null}
+              {user ? (
+                <li>
+                  <Link href="/flashcards" className={NAV_LINK}>
+                    {t('flashcards')}
+                  </Link>
+                </li>
+              ) : null}
               {canStudio ? (
                 <li>
                   <Link href="/studio" className={NAV_LINK}>

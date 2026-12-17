@@ -84,12 +84,22 @@ export async function uploadMedia(
     size: file.size,
   });
   if (!created.ok) return created;
-  const sent = await new Promise<boolean>((resolve) => {
+  if (!(await putToStorage(created.data.upload, file, onProgress))) {
+    return { ok: false, error: { status: 0, code: 'upload_failed', retryAfterSeconds: null } };
+  }
+  const done = await apiRequest<MediaItem>('POST', `/media/${created.data.media.id}/complete`);
+  return done.ok ? { ok: true, media: done.data } : done;
+}
+
+function putToStorage(
+  upload: { url: string; headers: Record<string, string> },
+  file: File,
+  onProgress: (ratio: number) => void,
+): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('PUT', created.data.upload.url);
-    for (const [name, value] of Object.entries(created.data.upload.headers)) {
-      xhr.setRequestHeader(name, value);
-    }
+    xhr.open('PUT', upload.url);
+    for (const [name, value] of Object.entries(upload.headers)) xhr.setRequestHeader(name, value);
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total);
     };
@@ -97,10 +107,33 @@ export async function uploadMedia(
     xhr.onerror = () => resolve(false);
     xhr.send(file);
   });
-  if (!sent) {
+}
+
+/** PDF d'une soumission d'exercice : même chaîne d'analyse, par les routes de l'exercice (sans droit média). */
+export async function uploadSubmissionFile(
+  assignmentId: string,
+  file: File,
+  onProgress: (ratio: number) => void,
+): Promise<{ ok: true; media: MediaItem } | { ok: false; error: ApiError }> {
+  if (file.type !== 'application/pdf') {
+    return { ok: false, error: { status: 400, code: 'unsupported_type', retryAfterSeconds: null } };
+  }
+  const created = await apiRequest<{
+    media: MediaItem;
+    upload: { url: string; headers: Record<string, string> };
+  }>('POST', `/learning/assignments/${assignmentId}/uploads`, {
+    fileName: file.name,
+    contentType: file.type,
+    size: file.size,
+  });
+  if (!created.ok) return created;
+  if (!(await putToStorage(created.data.upload, file, onProgress))) {
     return { ok: false, error: { status: 0, code: 'upload_failed', retryAfterSeconds: null } };
   }
-  const done = await apiRequest<MediaItem>('POST', `/media/${created.data.media.id}/complete`);
+  const done = await apiRequest<MediaItem>(
+    'POST',
+    `/learning/assignments/${assignmentId}/uploads/${created.data.media.id}/complete`,
+  );
   return done.ok ? { ok: true, media: done.data } : done;
 }
 

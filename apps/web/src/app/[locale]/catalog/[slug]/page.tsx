@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { CourseActivities } from '@/components/assessment/course-activities';
 import { formatDuration } from '@/components/catalog/course-card';
 import { InlineText } from '@/components/content/inline-text';
 import { BookmarkButton } from '@/components/learning/bookmark-button';
@@ -110,6 +111,10 @@ export default async function CoursePage({
           </Link>
         ) : null}
       </header>
+
+      {signedIn && enrolled ? (
+        <CourseActivities courseSlug={course.slug} courseTitle={course.title} />
+      ) : null}
 
       {course.description ? (
         <section aria-labelledby="about" className="space-y-2">
