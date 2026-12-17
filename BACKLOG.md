@@ -55,6 +55,21 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 | P3-10 | Recherche plein texte du catalogue (ADR-0008) ; actuellement filtre `contains` insensible à la casse | 5 | TODO |
 | P3-11 | Compétences, prérequis entre cours, roadmaps (nœuds/arêtes) prévus au DATABASE_DESIGN | 5 | TODO |
 
+## Phase 4 — Médias
+
+| ID | Élément | Pts | Statut |
+|----|---------|-----|--------|
+| P4-01 | Modèle de données : médias, rendus, chapitres, sous-titres, jobs ; contraintes CHECK (clés objet, sha256, tailles) | 5 | DONE |
+| P4-02 | Stockage S3 SeaweedFS (ADR-0010), buckets privés quarantaine/médias, URLs présignées ≤ 15 min liées au type et à la taille | 5 | DONE |
+| P4-03 | Analyse : ClamAV avant tout, type réel par octets magiques, quarantaine + événement de sécurité + audit | 8 | DONE |
+| P4-04 | Worker BullMQ + FFmpeg : images ré-encodées sans métadonnées, vidéos HLS 360/720/1080 + affiche, nettoyage des envois abandonnés | 8 | DONE |
+| P4-05 | API médias : envoi, fin d'envoi, liste, détail, renommage, suppression (refusée si utilisé), chapitres, sous-titres WebVTT, lecture HLS signée | 8 | DONE |
+| P4-06 | Blocs vidéo, image, fichier, YouTube/Vimeo (liste blanche, sans requête serveur) ; contrôle à la relecture/publication | 5 | DONE |
+| P4-07 | Web : médiathèque (progression, suivi, chapitres, sous-titres), lecteur hls.js accessible, CSP élargie au seul stockage | 8 | DONE |
+| P4-08 | Tests : 9 e2e API médias (dont 2 FFmpeg, obligatoires en CI), unitaires web, Playwright du parcours médias | 5 | DONE |
+| P4-09 | Transcriptions automatiques (prévu avec l'IA, Phase 7) | 5 | TODO |
+| P4-10 | Quotas de stockage par formateur et tableau d'administration de la quarantaine | 3 | TODO |
+
 ## Chaîne logicielle (transverse)
 
 | ID | Élément | Pts | Statut |
@@ -66,7 +81,7 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 | Épopée | Phase | Contenu principal |
 |--------|-------|-------------------|
 | E-CMS | 3 | Catalogue administrable, cours/modules/leçons, éditeur par blocs (ADR-0009), versions, publication |
-| E-MEDIA | 4 | MinIO, URLs présignées, ClamAV, BullMQ, FFmpeg/HLS, lecteur Video.js |
+| E-MEDIA | 4 | SeaweedFS (S3), URLs présignées, ClamAV, BullMQ, FFmpeg/HLS, lecteur hls.js (ADR-0010) |
 | E-LEARN | 5 | Dashboard, inscription, progression, notes, favoris, recherche, roadmaps React Flow |
 | E-ASSESS | 6 | Quiz (11 types), projets, soumissions, FSRS, certificats |
 | E-AI | 7 | FastAPI, RAG pgvector, Gemini/Ollama, quotas, tests d'injection |

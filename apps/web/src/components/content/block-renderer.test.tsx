@@ -1,7 +1,7 @@
 import { BLOCK_TYPES, type ContentBlock } from '@itcamp/content';
 import { render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import fr from '../../../messages/fr.json';
 import { createBlock } from '../studio/block-fields';
 import { prepareBlocks } from '../studio/lesson-editor';
@@ -48,11 +48,52 @@ describe('rendu des blocs de contenu', () => {
   });
 
   it('sait afficher chacun des types de blocs créés par l’éditeur', () => {
+    // Les blocs médias interrogent l'API au rendu : réponse « pas encore prêt » simulée.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ code: 'media_not_ready' }), { status: 409 })),
+      ),
+    );
     for (const type of BLOCK_TYPES) {
-      const { container, unmount } = renderBlocks(prepareBlocks([createBlock(type)]));
+      const block = createBlock(type);
+      // Champs choisis par l'auteur avant enregistrement (médiathèque, URL de la vidéo).
+      if ('mediaId' in block) block.mediaId = 'cmedia0000000000000000000';
+      if (block.type === 'embed') block.videoId = 'dQw4w9WgXcQ';
+      const { container, unmount } = renderBlocks(prepareBlocks([block]));
       expect(container.firstChild, type).not.toBeNull();
       unmount();
     }
+    vi.unstubAllGlobals();
+  });
+
+  it('intègre YouTube sans cookie dans une iframe isolée, avec un titre', () => {
+    const { container } = renderBlocks([
+      { id: 'e', type: 'embed', provider: 'youtube', videoId: 'dQw4w9WgXcQ', title: 'Démo' },
+    ]);
+    const frame = container.querySelector('iframe');
+    expect(frame?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(frame?.getAttribute('title')).toBe('Démo');
+    expect(frame?.getAttribute('sandbox')).not.toContain('allow-top-navigation');
+  });
+
+  it('demande une URL signée pour une image et garde le texte alternatif', async () => {
+    const fetchMock = vi.fn<(input: string) => Promise<Response>>(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ url: 'http://localhost:8333/itcamp-media/x', width: 10, height: 5 }),
+          { status: 200 },
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const { findByRole } = renderBlocks([
+      { id: 'i', type: 'image', mediaId: 'cmedia0000000000000000000', alt: 'Schéma' },
+    ]);
+    const img = await findByRole('img', { name: 'Schéma' });
+    expect(img.getAttribute('src')).toBe('http://localhost:8333/itcamp-media/x');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/v1/media/cmedia0000000000000000000/access');
+    vi.unstubAllGlobals();
   });
 });
 

@@ -1,8 +1,124 @@
 'use client';
 
+import { parseEmbedUrl, watchUrl, type EmbedProvider } from '@itcamp/content';
 import { useTranslations } from 'next-intl';
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { Link } from '@/i18n/navigation';
+import { apiRequest } from '@/lib/client-api';
+import type { MediaItem, MediaKind } from '@/lib/media';
 import type { FieldSpec } from './block-fields';
+
+/** Médias disponibles de l'auteur, chargés une fois par type et partagés entre les blocs. */
+const mediaCache = new Map<MediaKind, Promise<MediaItem[]>>();
+function availableMedia(kind: MediaKind): Promise<MediaItem[]> {
+  let pending = mediaCache.get(kind);
+  if (!pending) {
+    pending = apiRequest<{ items: MediaItem[] }>(
+      'GET',
+      `/media?kind=${kind}&status=AVAILABLE`,
+    ).then((r) => (r.ok ? r.data.items : []));
+    mediaCache.set(kind, pending);
+  }
+  return pending;
+}
+
+function MediaPicker({
+  kind,
+  value,
+  onChange,
+  disabled,
+}: {
+  kind: MediaKind;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  const t = useTranslations('Studio');
+  const [items, setItems] = useState<MediaItem[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void availableMedia(kind).then((list) => {
+      if (!cancelled) setItems(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind]);
+  const known = items?.some((m) => m.id === value);
+  return (
+    <FieldShell label={t(`fields.media${kind}`)} hint={t('mediaHint')}>
+      {(id, hintId) => (
+        <>
+          <select
+            id={id}
+            value={value}
+            aria-describedby={hintId}
+            onChange={(e) => onChange(e.target.value)}
+            disabled={disabled || items === null}
+            className={INPUT}
+          >
+            <option value="">{items === null ? t('mediaLoading') : t('mediaChoose')}</option>
+            {value && items !== null && !known ? (
+              <option value={value}>{t('mediaOther')}</option>
+            ) : null}
+            {(items ?? []).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.title}
+              </option>
+            ))}
+          </select>
+          <Link
+            href="/studio/media"
+            target="_blank"
+            className="mt-1 inline-block text-xs text-primary underline"
+          >
+            {t('openLibrary')}
+          </Link>
+        </>
+      )}
+    </FieldShell>
+  );
+}
+
+function EmbedField({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: { provider: EmbedProvider; videoId: string };
+  onChange: (value: { provider: EmbedProvider; videoId: string }) => void;
+  disabled?: boolean;
+}) {
+  const t = useTranslations('Studio');
+  const [text, setText] = useState(value.videoId ? watchUrl(value.provider, value.videoId) : '');
+  const parsed = parseEmbedUrl(text);
+  return (
+    <FieldShell label={t('fields.embedUrl')} hint={t('embedHint')}>
+      {(id, hintId) => (
+        <>
+          <input
+            id={id}
+            type="url"
+            dir="ltr"
+            value={text}
+            aria-describedby={hintId}
+            aria-invalid={text !== '' && !parsed}
+            disabled={disabled}
+            onChange={(e) => {
+              setText(e.target.value);
+              const next = parseEmbedUrl(e.target.value);
+              onChange(next ?? { provider: value.provider, videoId: '' });
+            }}
+            className={INPUT}
+          />
+          {text !== '' && !parsed ? (
+            <p className="mt-1 text-xs text-error-text">{t('embedInvalid')}</p>
+          ) : null}
+        </>
+      )}
+    </FieldShell>
+  );
+}
 
 type Value = unknown;
 type Record_ = Record<string, unknown>;
@@ -50,6 +166,23 @@ export function FieldEditor({
   const t = useTranslations('Studio');
   const label = t(`fields.${spec.name}`);
   switch (spec.kind) {
+    case 'media':
+      return (
+        <MediaPicker
+          kind={spec.mediaKind}
+          value={typeof value === 'string' ? value : ''}
+          onChange={onChange}
+          disabled={disabled}
+        />
+      );
+    case 'embed':
+      return (
+        <EmbedField
+          value={value as { provider: EmbedProvider; videoId: string }}
+          onChange={onChange}
+          disabled={disabled}
+        />
+      );
     case 'short':
     case 'url':
       return (
@@ -152,6 +285,7 @@ export function FieldEditor({
         <label className="flex items-center gap-2 text-sm font-medium">
           <input
             type="checkbox"
+            className="size-6"
             checked={value === true}
             onChange={(e) => onChange(e.target.checked)}
             disabled={disabled}

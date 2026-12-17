@@ -11,10 +11,12 @@ import {
   canTransition,
   effectiveStatus,
   lessonContentSchema,
+  mediaIdsOf,
   slugify,
   type ContentBlock,
   type CourseStatus,
 } from '@itcamp/content';
+import { MediaService } from '../media/media.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthContext } from '../auth/auth.types';
 import type { RequestContext } from '../common/request-context';
@@ -47,6 +49,11 @@ const MAX_LESSONS_PER_COURSE = 500;
 const slugTaken = () =>
   new ConflictException({ message: 'Ce slug est déjà utilisé.', code: 'slug_taken' });
 
+/** Contenu déjà validé à l'écriture (CHECK tableau en base) : lecture seule des références de médias. */
+function parseStoredContent(content: unknown): ContentBlock[] {
+  return Array.isArray(content) ? (content as ContentBlock[]) : [];
+}
+
 function parseContent(content: unknown): ContentBlock[] {
   const result = lessonContentSchema.safeParse(content);
   if (!result.success) {
@@ -64,6 +71,7 @@ export class AuthoringService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly media: MediaService,
   ) {}
 
   private get db() {
@@ -470,6 +478,18 @@ export class AuthoringService {
   async updateLesson(auth: AuthContext, lessonId: string, dto: UpdateLessonDto) {
     const course = assertEditable(auth, await this.lessonCourse(lessonId));
     const content = dto.content !== undefined ? parseContent(dto.content) : undefined;
+    if (content !== undefined) {
+      // Seuls les médias nouvellement ajoutés sont contrôlés : une leçon co-éditée garde ses médias existants.
+      const previous = await this.db.lesson.findUniqueOrThrow({
+        where: { id: lessonId },
+        select: { content: true },
+      });
+      const before = new Set(mediaIdsOf(parseStoredContent(previous.content)));
+      await this.media.assertCanReference(
+        auth,
+        mediaIdsOf(content).filter((id) => !before.has(id)),
+      );
+    }
     try {
       return await this.db.$transaction(async (tx) => {
         const res = await tx.lesson.updateMany({
@@ -659,6 +679,16 @@ export class AuthoringService {
           message: 'Ajoutez au moins une leçon avant de soumettre le cours.',
           code: 'course_empty',
         });
+      }
+      if (dto.to === 'IN_REVIEW' || dto.to === 'PUBLISHED' || dto.to === 'SCHEDULED') {
+        const lessons = await tx.lesson.findMany({
+          where: { courseId },
+          select: { content: true },
+        });
+        await this.media.assertAllAvailable(
+          [...new Set(lessons.flatMap((l) => mediaIdsOf(parseStoredContent(l.content))))],
+          tx,
+        );
       }
 
       const now = new Date();

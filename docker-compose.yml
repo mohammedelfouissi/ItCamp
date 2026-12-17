@@ -100,11 +100,18 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
       MAIL_FROM: ${MAIL_FROM:-ItCamp <no-reply@itcamp.local>}
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:8333}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID requis}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY requis}
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
     ports: ['127.0.0.1:${API_PORT:-4000}:4000']
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
+      seaweedfs: { condition: service_healthy }
     networks: [backend, frontend]
     read_only: true
     tmpfs: [/tmp]
@@ -123,6 +130,86 @@ services:
     deploy:
       resources: { limits: { cpus: '1.0', memory: 512m } }
 
+  # Traitements asynchrones des médias (BullMQ) : antivirus, vérification du type réel, transcodage HLS.
+  # Image dédiée avec FFmpeg (paquet Debian) ; aucun port exposé.
+  worker:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api/Dockerfile
+      target: worker
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET requis}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?MFA_ENCRYPTION_KEY requis}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_PRETTY: 'false'
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:8333}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID requis}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY requis}
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      seaweedfs: { condition: service_healthy }
+      clamav: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    networks: [backend]
+    read_only: true
+    tmpfs: ['/tmp:size=4g']
+    cap_drop: [ALL]
+    deploy:
+      resources: { limits: { cpus: '2.0', memory: 2g } }
+
+  # Stockage objet compatible S3 (ADR-0010). Buckets privés ; télémétrie désactivée.
+  seaweedfs:
+    <<: *hardening
+    image: chrislusf/seaweedfs:4.58
+    command: ['server', '-s3', '-dir=/data', '-master.telemetry=false', '-volume.max=0']
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID requis}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY requis}
+    # Le navigateur téléverse et lit les médias directement via des URLs présignées.
+    ports: ['127.0.0.1:${S3_PORT:-8333}:8333']
+    volumes: [seaweedfs-data:/data]
+    networks: [backend]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources: { limits: { cpus: '1.0', memory: 1g } }
+
+  # Antivirus (SR-FILE). Les signatures sont mises à jour par freshclam au démarrage puis périodiquement.
+  clamav:
+    <<: *hardening
+    image: clamav/clamav:1.5.5
+    environment:
+      # Les vidéos dépassent la limite par défaut (100 Mo) : alignée sur MEDIA_MAX_VIDEO_MB. Au-delà, clamd
+      # répond par une erreur et le média est refusé (jamais considéré sain par défaut).
+      CLAMD_CONF_StreamMaxLength: 2100M
+      CLAMD_CONF_MaxFileSize: 2100M
+      CLAMD_CONF_MaxScanSize: 2100M
+    # Exposé sur 127.0.0.1 uniquement, pour les tests e2e lancés depuis l'hôte.
+    ports: ['127.0.0.1:${CLAMAV_PORT:-3310}:3310']
+    volumes: [clamav-data:/var/lib/clamav]
+    networks: [backend]
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      start_period: 120s
+    deploy:
+      resources: { limits: { cpus: '1.0', memory: 3g } }
+
   web:
     <<: *hardening
     build:
@@ -131,6 +218,8 @@ services:
     environment:
       NODE_ENV: production
       API_INTERNAL_URL: http://api:4000/api/v1
+      # Origine des URLs présignées, autorisée par la CSP (images, vidéos, téléversements).
+      MEDIA_PUBLIC_ORIGIN: ${S3_PUBLIC_ENDPOINT:-http://localhost:8333}
       PORT: 3000
       HOSTNAME: 0.0.0.0
     ports: ['127.0.0.1:${WEB_PORT:-3000}:3000']
@@ -150,3 +239,5 @@ networks:
 volumes:
   postgres-data:
   redis-data:
+  seaweedfs-data:
+  clamav-data:

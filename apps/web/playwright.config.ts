@@ -40,7 +40,7 @@ export default defineConfig({
       url: 'http://localhost:3000/fr',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
-      env: { API_INTERNAL_URL: API_URL },
+      env: { API_INTERNAL_URL: API_URL, MEDIA_PUBLIC_ORIGIN: 'http://localhost:8333' },
     },
   ],
 });

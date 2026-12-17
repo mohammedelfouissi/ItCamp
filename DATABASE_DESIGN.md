@@ -124,9 +124,16 @@ Contraintes clés :
 
 ## 4. ERD — Médias (Phase 4)
 
-`media_assets` (fichier logique, propriétaire, type, statut, clé objet, taille, sha256) → `video_assets` (1–1) →
-`video_renditions` (1–N, hauteur ≤ hauteur source), `video_chapters`, `video_subtitles`, `video_transcripts`.
-`processing_jobs` trace les jobs BullMQ (idempotence par `job_key` UNIQUE). Aucun binaire en base.
+Implémenté (migration `phase4_media`) :
+- `media_assets` : propriétaire, type (`VIDEO`/`IMAGE`/`DOCUMENT`), statut (`PENDING` → `ANALYZING` →
+  `PROCESSING` → `AVAILABLE`, ou `FAILED` / `QUARANTINED`), titre, nom d'origine, types déclaré et détecté,
+  taille, sha256, clé de quarantaine (UNIQUE), clé objet, affiche, durée, dimensions, motif d'échec, échéance
+  d'envoi. CHECK : taille > 0, sha256 hexadécimal, format des clés, dimensions positives, `AVAILABLE` ⇒ clé objet.
+- `video_renditions` (UNIQUE média + hauteur), `video_chapters` (UNIQUE média + position, début ≥ 0),
+  `video_subtitles` (UNIQUE média + langue, langue contrôlée par CHECK).
+- `processing_jobs` : trace des jobs BullMQ, `job_key` UNIQUE (idempotence), tentatives ≥ 0.
+- Les leçons référencent un média par `mediaId` dans leurs blocs JSON ; la suppression d'un média utilisé dans
+  une leçon ou une publication est refusée (`in_use`). Aucun binaire en base. Transcriptions : Phase 7.
 
 ## 5. ERD — Apprentissage, évaluation, révision (Phases 5–6)
 

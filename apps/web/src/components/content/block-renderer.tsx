@@ -1,6 +1,8 @@
 import type { ContentBlock } from '@itcamp/content';
 import { useTranslations } from 'next-intl';
 import { InlineParagraphs, InlineText } from './inline-text';
+import { EmbedVideo, MediaFile, MediaImage } from '../media/media-blocks';
+import { VideoPlayer } from '../media/video-player';
 import { MathFormula } from './math';
 import { Tabs } from './tabs';
 
@@ -356,6 +358,14 @@ function Block({ block }: { block: ContentBlock }) {
           <span>{block.description}</span>
         </p>
       );
+    case 'video':
+      return <VideoPlayer mediaId={block.mediaId} caption={block.caption} />;
+    case 'image':
+      return <MediaImage mediaId={block.mediaId} alt={block.alt} caption={block.caption} />;
+    case 'file':
+      return <MediaFile mediaId={block.mediaId} label={block.label} />;
+    case 'embed':
+      return <EmbedVideo provider={block.provider} videoId={block.videoId} title={block.title} />;
   }
 }
 

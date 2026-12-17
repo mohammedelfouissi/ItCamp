@@ -1,13 +1,61 @@
 # ItCamp — État du projet
 
-Dernière mise à jour : 2026-12-14. Ce fichier ne contient que des résultats
+Dernière mise à jour : 2026-12-15. Ce fichier ne contient que des résultats
 réellement observés ; rien n'est extrapolé.
 
 ## Phase actuelle
 
-**Phase 3 — Catalogue et contenus : TERMINÉE (2026-12-15)** sur la branche `feat/phase-3-catalog`, qui inclut la
-Phase 2 (`feat/phase-2-identity`, PR vers `main` à ouvrir par l'utilisateur). Aucune PR Phase 3 ouverte : à faire
-sur demande.
+**Phase 4 — Médias : TERMINÉE (2026-12-15)** sur la branche `feat/phase-4-media` (issue de `feat/phase-3-catalog`).
+**Travail en pause** à la demande de l'utilisateur après la Phase 4. Prochaine phase : Phase 5 (apprentissage).
+
+État des branches et PR (GitHub) :
+- PR #8 `feat/phase-2-identity` : CI verte, à fusionner par l'utilisateur.
+- PR #9 `feat/phase-3-catalog` : le job SAST (Semgrep) échouait ; corrigé par le commit d91fc33 (voir ci-dessous).
+- `feat/phase-4-media` : poussée, pas de PR (à ouvrir sur demande, après fusion des Phases 2 et 3).
+
+### Correctif Semgrep (Phase 3, commit d91fc33)
+Semgrep signalait 2 alertes bloquantes réelles, reproduites en local sur un export propre du commit b58f352 :
+`regex_dos` sur la vérification des slugs d'URL du catalogue (`courses.controller.ts`) et
+`node_insecure_random_generator` (`Math.random`) pour les identifiants de blocs (`markdown.ts`). Corrigé par une
+vérification linéaire bornée sans regex (`isSlugParam`, testée) et par Web Crypto. Semgrep : 0 alerte après
+correction. Le résumé « 0 alerte » de la Phase 3 était donc inexact : l'analyse locale d'alors avait été faite
+avant ces lignes.
+
+### Phase 4 — livré (ADR-0010)
+- Stockage S3 **SeaweedFS** (et non MinIO, qui ne publie plus d'images gratuites), buckets privés quarantaine et
+  médias, URLs présignées ≤ 15 min liées au type et à la taille.
+- Analyse **ClamAV** en premier, puis type réel par octets magiques ; quarantaine + événement `MALWARE_DETECTED` +
+  audit ; images ré-encodées sans métadonnées ; vidéos HLS 360/720/1080 + affiche par **FFmpeg dans le worker**
+  BullMQ ; nettoyage des envois abandonnés toutes les 15 min.
+- API `/media/*` (envoi, fin d'envoi, liste, détail, renommage, suppression refusée si utilisé, chapitres,
+  sous-titres WebVTT, lecture HLS signée, accès signé), blocs `video`, `image`, `file`, `embed` (YouTube/Vimeo
+  sans requête serveur) ; relecture et publication refusées si un média n'est pas disponible.
+- Web : médiathèque `/studio/media` (progression d'envoi, suivi des analyses, chapitres, sous-titres), lecteur
+  hls.js accessible (qualité, vitesse, chapitres, reprise, raccourcis clavier, sous-titres), sélecteur de média
+  et URL YouTube/Vimeo dans l'éditeur, CSP élargie à la seule origine du stockage et à `frame-src` YouTube/Vimeo.
+- Docker : services `seaweedfs`, `clamav`, `worker` (image avec FFmpeg). CI : SeaweedFS, ClamAV, FFmpeg,
+  `REQUIRE_FFMPEG=1`, image worker construite et scannée par Trivy.
+
+### Résultats mesurés Phase 4 (2026-12-15, Windows 10, Node 26.15.0, services du docker-compose)
+| Commande | Résultat |
+|---|---|
+| `pnpm build` (content, API, web) | OK |
+| `pnpm test` | content 25, API 37, web 30 tests passés |
+| `pnpm --filter @itcamp/api test:e2e` (Windows) | 40 passés, 2 ignorés (FFmpeg absent sous Windows) |
+| Tests e2e médias dans un conteneur Linux avec FFmpeg (`REQUIRE_FFMPEG=1`) | 9/9 passés, dont image ré-encodée sans métadonnées et vidéo transcodée en HLS avec segments signés, chapitres et sous-titres |
+| `pnpm --filter @itcamp/web test:e2e` (Playwright + axe, Chrome) | 11/11 passés, dont le parcours médias (envoi direct au stockage, analyse, quarantaine d'un EICAR déguisé en PDF, document et vidéo YouTube dans une leçon, lien de téléchargement signé), sans violation CSP ni axe |
+| `docker compose up --build -d` | OK ; migrate exit 0 ; api healthy ; worker démarré (job `cleanup` exécuté) ; `/fr/catalog` 200 |
+| Semgrep (règles de la CI) | 0 alerte |
+| Gitleaks | aucune fuite |
+| `pnpm audit` | 0 vulnérabilité |
+
+Régressions trouvées par la suite complète et corrigées : test de configuration production (endpoint S3 public
+HTTPS désormais exigé) ; cases à cocher de l'atelier sous 24 px (axe `target-size`), agrandies.
+
+### Reste ouvert
+- CI GitHub de la Phase 4 non encore observée (pas de PR) ; transcodage vidéo non testé sous Windows (pas de FFmpeg).
+- P4-09 transcriptions (Phase 7), P4-10 quotas de stockage et écran d'administration de la quarantaine.
+- P3-09, P3-10, P3-11 (voir BACKLOG).
 
 ### Correctif CI (Phase 2, commit c18d9af)
 Le job « Lint, typecheck, tests, build » échouait sur GitHub à l'étape Playwright : les tests e2e de l'API,
@@ -16,7 +64,7 @@ et la connexion du test web recevait 429. Reproduit en local dans l'ordre de la 
 `RATE_LIMIT_LOGIN_PER_IP` pour le seul serveur API lancé par Playwright (limite par compte inchangée), puis 8/8.
 Le job « Images Docker + Trivy + SBOM » apparaissait « skipped » car il dépend (`needs: quality`) du job en échec.
 
-### Phase 3 — livré
+### Phase 3 — livré (2026-12-15)
 - `packages/content` (`@itcamp/content`) : 30 types de blocs (schémas Zod stricts, partagés API/web), texte en ligne
   sans HTML, import/export Markdown, règles de workflow, slugs. Zod en mode `jitless` (CSP sans `unsafe-eval`).
 - Base : domaines, catégories, tags, cours, modules, leçons (contenu JSONB), versions, publications (instantanés),
@@ -45,7 +93,7 @@ Bugs trouvés par les nouveaux tests et corrigés : `prepareBlocks` plantait sur
 
 ### Reste ouvert
 - P3-09 visibilités PRIVATE/RESTRICTED (Phase 5), P3-10 recherche plein texte, P3-11 compétences/prérequis/roadmaps.
-- ADR-0009 (éditeur maison au lieu de Tiptap) à valider par l'utilisateur.
+- ADR-0009 (éditeur maison au lieu de Tiptap) validé par l'utilisateur le 2026-12-15.
 - CI GitHub de la Phase 3 non encore observée (s'exécutera à l'ouverture d'une PR).
 - Prochaine phase : Phase 4 (médias) selon ROADMAP.md.
 
@@ -220,5 +268,5 @@ Gitleaks (exécuté localement en mode dossier) : 16 détections, **toutes dans 
 
 ## Prochaine action
 
-Valider la Phase 2 (revue de la branche `feat/phase-2-identity`, PR et CI GitHub sur demande), puis P2-12 et
-la Phase 3 (catalogue et contenus).
+En pause. À la reprise : fusion des PR #8 (Phase 2) puis #9 (Phase 3) par l'utilisateur, PR de la Phase 4 sur
+demande, puis Phase 5 (apprentissage : tableau de bord, inscriptions, progression).

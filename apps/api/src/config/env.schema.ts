@@ -79,6 +79,38 @@ export const envSchema = z
     SMTP_USER: z.string().optional(),
     SMTP_PASSWORD: z.string().optional(),
     MAIL_FROM: z.string().min(3).default('ItCamp <no-reply@itcamp.local>'),
+
+    // --- Médias (Phase 4, SR-FILE) : stockage objet compatible S3 (SeaweedFS en local) ---
+    /** Point d'accès S3 utilisé par l'API et le worker (réseau interne). */
+    S3_ENDPOINT: z.url({ protocol: /^https?$/ }).default('http://localhost:8333'),
+    /** Point d'accès S3 vu par les navigateurs (URLs présignées). Par défaut : S3_ENDPOINT. */
+    S3_PUBLIC_ENDPOINT: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.url({ protocol: /^https?$/ }).optional(),
+    ),
+    S3_REGION: z.string().min(1).default('us-east-1'),
+    S3_ACCESS_KEY_ID: z.string().min(3),
+    S3_SECRET_ACCESS_KEY: z.string().min(16, 'doit contenir au moins 16 caractères'),
+    S3_BUCKET_QUARANTINE: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{2,62}$/)
+      .default('itcamp-quarantine'),
+    S3_BUCKET_MEDIA: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{2,62}$/)
+      .default('itcamp-media'),
+    /** Durée de validité des URLs présignées (SR-FILE : 15 minutes au plus). */
+    S3_PRESIGN_SECONDS: z.coerce.number().int().min(30).max(900).default(900),
+    CLAMAV_HOST: z.string().min(1).default('localhost'),
+    CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+    CLAMAV_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600000).default(120000),
+    MEDIA_MAX_VIDEO_MB: z.coerce.number().int().min(1).max(20480).default(2048),
+    MEDIA_MAX_IMAGE_MB: z.coerce.number().int().min(1).max(100).default(15),
+    MEDIA_MAX_DOCUMENT_MB: z.coerce.number().int().min(1).max(500).default(50),
+    MEDIA_MAX_VIDEO_SECONDS: z.coerce.number().int().min(1).max(86400).default(14400),
+    FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
+    FFPROBE_PATH: z.string().min(1).default('ffprobe'),
+    WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(1),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -115,6 +147,20 @@ export const envSchema = z
         code: 'custom',
         path: ['API_CORS_ORIGINS'],
         message: 'les origines doivent être en HTTPS en production',
+      });
+    }
+    if (env.S3_SECRET_ACCESS_KEY.toLowerCase().includes('change-me')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['S3_SECRET_ACCESS_KEY'],
+        message: 'valeur fictive interdite en production',
+      });
+    }
+    if (!(env.S3_PUBLIC_ENDPOINT ?? env.S3_ENDPOINT).startsWith('https://')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['S3_PUBLIC_ENDPOINT'],
+        message: 'doit être en HTTPS en production',
       });
     }
     if (env.LOG_PRETTY === true) {

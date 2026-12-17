@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildTargetUrl, forwardRequestHeaders, forwardResponseHeaders } from './api-proxy';
 import { formText, readCsrfToken } from './client-api';
-import { buildContentSecurityPolicy, generateNonce } from './csp';
+import { buildContentSecurityPolicy, generateNonce, originOf } from './csp';
 
 describe('proxy API même origine', () => {
   const base = 'http://api:4000/api/v1';
@@ -65,6 +65,23 @@ describe('CSP à nonce', () => {
     const csp = buildContentSecurityPolicy('abc', { isDev: true, https: false });
     expect(csp).toContain("'unsafe-eval'");
     expect(csp).not.toContain('upgrade-insecure-requests');
+  });
+
+  it('autorise seulement l origine du stockage et les lecteurs vidéo approuvés', () => {
+    const csp = buildContentSecurityPolicy('abc', {
+      isDev: false,
+      https: true,
+      mediaOrigin: originOf('https://media.itcamp.example/bucket?x=1'),
+    });
+    expect(csp).toContain("img-src 'self' data: blob: https://media.itcamp.example");
+    expect(csp).toContain("media-src 'self' blob: https://media.itcamp.example");
+    expect(csp).toContain("connect-src 'self' https://media.itcamp.example");
+    expect(csp).toContain('frame-src https://www.youtube-nocookie.com https://player.vimeo.com');
+    expect(originOf('javascript:alert(1)')).toBeNull();
+    expect(originOf('pas une url')).toBeNull();
+    expect(buildContentSecurityPolicy('abc', { isDev: false, https: false })).toContain(
+      "connect-src 'self';",
+    );
   });
 
   it('génère un nonce aléatoire de 128 bits', () => {

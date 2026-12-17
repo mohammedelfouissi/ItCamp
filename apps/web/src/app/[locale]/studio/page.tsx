@@ -32,6 +32,11 @@ export default async function StudioPage({ params }: { params: Promise<{ locale:
     <main id="main" className="mx-auto max-w-6xl space-y-8 px-4 py-12 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
+        {user.permissions.includes('media:upload') ? (
+          <Link href="/studio/media" className="text-sm text-primary underline">
+            {t('mediaLibrary')}
+          </Link>
+        ) : null}
         {user.permissions.includes('category:manage') ? (
           <Link href="/admin/catalog" className="text-sm text-primary underline">
             {t('manageCatalog')}

@@ -132,6 +132,21 @@ export function Alert({
 }
 
 const KNOWN_CODES = new Set([
+  'unsupported_type',
+  'file_too_large',
+  'upload_expired',
+  'upload_missing',
+  'upload_mismatch',
+  'upload_failed',
+  'media_busy',
+  'media_quarantined',
+  'media_not_ready',
+  'invalid_media',
+  'invalid_chapters',
+  'invalid_subtitles',
+  'invalid_lang',
+  'not_a_video',
+  'not_a_file',
   'invalid_credentials',
   'email_not_verified',
   'invalid_token',

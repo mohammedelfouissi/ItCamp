@@ -31,6 +31,7 @@ enum SecurityEventType {
   MFA_DISABLED
   UNUSUAL_LOGIN
   RATE_LIMITED
+  MALWARE_DETECTED
 
   @@map("security_event_type")
 }
@@ -61,6 +62,7 @@ model User {
   contentVersions         ContentVersion[]         @relation("ContentVersionAuthor")
   publications            CoursePublication[]      @relation("PublicationCreatedBy")
   courseStatusChanges     CourseStatusChange[]     @relation("CourseStatusActor")
+  mediaAssets             MediaAsset[]             @relation("MediaOwner")
 
   @@index([status])
   @@map("users")
@@ -535,4 +537,134 @@ model LearningPathCourse {
   @@unique([pathId, position])
   @@index([courseId])
   @@map("learning_path_courses")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Phase 4 — Médias (FR-MED, SR-FILE). Aucun binaire en base : les fichiers sont dans le stockage objet S3.
+// ---------------------------------------------------------------------------------------------------------------
+
+enum MediaKind {
+  VIDEO
+  IMAGE
+  DOCUMENT
+
+  @@map("media_kind")
+}
+
+/// Cycle de vie FR-MED-3. QUARANTINED = antivirus positif : le fichier reste dans le bucket de quarantaine.
+enum MediaStatus {
+  PENDING
+  ANALYZING
+  PROCESSING
+  AVAILABLE
+  FAILED
+  QUARANTINED
+
+  @@map("media_status")
+}
+
+enum ProcessingJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+
+  @@map("processing_job_status")
+}
+
+model MediaAsset {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId         String?     @map("owner_id") @db.Uuid
+  kind            MediaKind
+  status          MediaStatus @default(PENDING)
+  title           String      @db.VarChar(160)
+  /// Nom d'origine, affiché seulement : jamais utilisé comme clé de stockage (SR-FILE).
+  originalName    String      @map("original_name") @db.VarChar(255)
+  declaredType    String      @map("declared_type") @db.VarChar(100)
+  /// Type réel détecté par les magic bytes lors de l'analyse.
+  detectedType    String?     @map("detected_type") @db.VarChar(100)
+  sizeBytes       BigInt      @map("size_bytes")
+  sha256          String?     @db.Char(64)
+  /// Clé de l'objet dans le bucket de quarantaine (générée, UUID).
+  quarantineKey   String      @unique @map("quarantine_key") @db.VarChar(200)
+  /// Préfixe des objets publiés dans le bucket des médias sains.
+  objectKey       String?     @map("object_key") @db.VarChar(200)
+  thumbnailKey    String?     @map("thumbnail_key") @db.VarChar(200)
+  durationSeconds Int?        @map("duration_seconds")
+  width           Int?
+  height          Int?
+  failureReason   String?     @map("failure_reason") @db.VarChar(200)
+  uploadExpiresAt DateTime    @map("upload_expires_at") @db.Timestamptz(3)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner      User?            @relation("MediaOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  renditions VideoRendition[]
+  chapters   VideoChapter[]
+  subtitles  VideoSubtitle[]
+  jobs       ProcessingJob[]
+
+  @@index([ownerId, createdAt])
+  @@index([status])
+  @@map("media_assets")
+}
+
+model VideoRendition {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId     String @map("asset_id") @db.Uuid
+  height      Int
+  width       Int
+  bitrateKbps Int    @map("bitrate_kbps")
+  playlistKey String @map("playlist_key") @db.VarChar(200)
+
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([assetId, height])
+  @@map("video_renditions")
+}
+
+model VideoChapter {
+  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId      String @map("asset_id") @db.Uuid
+  position     Int
+  startSeconds Int    @map("start_seconds")
+  title        String @db.VarChar(120)
+
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([assetId, position])
+  @@map("video_chapters")
+}
+
+model VideoSubtitle {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId   String   @map("asset_id") @db.Uuid
+  lang      String   @db.VarChar(10)
+  label     String   @db.VarChar(60)
+  objectKey String   @map("object_key") @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([assetId, lang])
+  @@map("video_subtitles")
+}
+
+/// Trace des traitements asynchrones (BullMQ). `jobKey` garantit l'idempotence (un job par étape et par média).
+model ProcessingJob {
+  id         String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId    String              @map("asset_id") @db.Uuid
+  jobKey     String              @unique @map("job_key") @db.VarChar(120)
+  kind       String              @db.VarChar(30)
+  status     ProcessingJobStatus @default(QUEUED)
+  attempts   Int                 @default(0)
+  error      String?             @db.VarChar(500)
+  createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt  DateTime?           @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime?           @map("finished_at") @db.Timestamptz(3)
+
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([assetId])
+  @@map("processing_jobs")
 }
