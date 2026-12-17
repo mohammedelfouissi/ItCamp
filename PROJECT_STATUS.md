@@ -1,20 +1,62 @@
 # ItCamp — État du projet
 
-Dernière mise à jour : 2026-12-15. Ce fichier ne contient que des résultats
+Dernière mise à jour : 2026-12-17. Ce fichier ne contient que des résultats
 réellement observés ; rien n'est extrapolé.
 
 ## Phase actuelle
 
-**Phase 5 — Expérience apprenant : TERMINÉE (2026-12-15)** sur la branche `feat/phase-5-learning` (issue de
-`feat/phase-4-media` après fusion de `main`). **Développement en pause** à la demande de l'utilisateur après la
-Phase 5. Prochaine phase : Phase 6 (évaluation : quiz, exercices, révision).
+**Phase 6 — Évaluation et mémorisation : TERMINÉE (2026-12-17)** sur la branche `feat/phase-6-assessment` (issue
+de `feat/phase-5-learning`). **Développement en pause** à la demande de l'utilisateur après la Phase 6. Prochaine
+phase : Phase 7 (assistant IA).
 
 État des branches et PR (GitHub) :
 - PR #8 (Phase 2) et PR #9 (Phase 3) : fusionnées dans `main` par l'utilisateur le 2026-12-15.
-- `feat/phase-4-media` : poussée, pas de PR.
-- `feat/phase-5-learning` : poussée, pas de PR ; contient aussi la Phase 4. Ouvrir une seule PR vers `main` depuis
-  cette branche suffit (ou d'abord celle de la Phase 4).
+- `feat/phase-4-media`, `feat/phase-5-learning` : poussées, pas de PR.
+- `feat/phase-6-assessment` : poussée, pas de PR ; contient aussi les Phases 4 et 5. Une seule PR vers `main`
+  depuis cette branche suffit (ou des PR successives Phase 4, 5 puis 6).
 - PR Dependabot #1 à #7 : toujours en échec, non traitées.
+
+### Phase 6 — livré (ADR-0012)
+- Banque de questions par cours, 11 types (QCM unique et multiple, vrai/faux, réponse courte, ouverte, texte à
+  compléter, association, classement, numérique, programmation, étude de cas), difficulté, barème, leçon liée.
+- Quiz : temps limite contrôlé par le serveur, tentatives limitées, une seule tentative en cours, mélange des
+  questions et des réponses, seuil de réussite, corrigés selon la politique choisie, historique ; score calculé
+  par le serveur sur un instantané figé ; analyse par difficulté et leçons à revoir ; correction manuelle des
+  questions ouvertes, du code et des études de cas avec commentaire.
+- Exercices, labs et projets : rendu par lien GitHub (jamais récupéré par le serveur) et/ou PDF analysé par
+  ClamAV, grille d'évaluation, décision, commentaire, historique des corrections en ajout seul. Le code n'est
+  jamais exécuté (ADR-0007).
+- Flashcards : decks privés (liés ou non à un cours), révision notée « À revoir / Difficile / Correct / Facile »,
+  planification FSRS côté serveur (ts-fsrs), cartes maîtrisées, historique, statistiques de mémorisation réelles.
+- Certificats internes : conditions (cours terminé, quiz requis réussis), PDF avec QR code, page publique
+  `/verify/<code>`, révocation par un administrateur (MFA), motivée et journalisée. Mention « interne, non
+  accrédité » sur le PDF et la page publique.
+- Statistiques pédagogiques (équipe du cours) : inscrits, achèvement, tentatives, moyenne, réussite par question,
+  rendus à évaluer, certificats délivrés.
+- Web : page de quiz accessible au clavier (11 saisies, minuteur aligné sur le serveur), résultats, exercices,
+  « Révisions », « Mes certificats », activités sur la page du cours ; atelier : banque de questions, quiz,
+  exercices, correction, statistiques et activation du certificat ; administration : révocation ; FR/EN/AR.
+
+### Résultats mesurés Phase 6 (2026-12-17, Windows 10, Node 26.15.0, services du docker-compose)
+| Commande | Résultat |
+|---|---|
+| `prisma migrate deploy` sur une base vierge temporaire puis `prisma migrate diff --exit-code` | 10 migrations appliquées, aucune différence ; 28 contraintes CHECK sur les tables de la Phase 6, index unique partiel et 2 triggers append-only présents (base supprimée ensuite) |
+| `pnpm test` | content 42, API 37, web 43 tests passés |
+| `pnpm --filter @itcamp/api test:e2e` (Windows) | 55 passés, 2 ignorés (FFmpeg absent sous Windows), dont 8 nouveaux pour la Phase 6 |
+| `pnpm --filter @itcamp/web test:e2e` (Playwright + axe, Chrome) | 13/13 passés, dont le nouveau parcours quiz → correction dans l'atelier → résultat → certificat → vérification publique → flashcards, sans violation CSP ni axe |
+| `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build` | OK |
+| Semgrep (règles et exclusions de la CI, sur un export propre du commit) | 0 alerte ; 1 dépassement de délai de la règle `node_ssrf` sur `packages/content/src/assessment.ts` (fichier analysé par les autres règles ; aucune requête réseau dans ce fichier) |
+| Gitleaks (historique, 16 commits) | aucune fuite |
+| `pnpm audit` | 0 vulnérabilité |
+| `docker compose up --build -d` | OK ; migrate exit 0 (10 migrations, aucune en attente) ; api healthy ; worker et web démarrés ; `/fr/catalog` 200 ; `/fr/verify/<code>` 200 « Certificat authentique et valide » pour un certificat réel, code inconnu → page « introuvable » (API 404) ; `/fr/flashcards` et `/fr/certificates` sans session → redirection vers `/fr/login` |
+
+Corrigé au passage : `apps/api/test/learning.e2e-spec.ts` (Phase 5) ne passait pas `pnpm typecheck` (conversions
+de type refusées par TypeScript 6) ; la vérification de type inclut les tests, corrigé par `as unknown as`.
+
+### Reste ouvert (Phase 6)
+- P6-11 (formulaires dédiés par type de question au lieu du JSON), P6-12 (réémission après révocation, noms non
+  latins), P6-13 (IP du visiteur pour la vérification rendue par le serveur web), P6-14 (bac à sable de code, IA).
+- CI GitHub des Phases 4 à 6 non encore observée (pas de PR).
 
 ### Phase 5 — livré (ADR-0011)
 - Visibilités : RESTRICTED (sommaire public, leçons aux inscrits) et PRIVATE (404 sauf inscrits) désormais
@@ -317,6 +359,5 @@ Gitleaks (exécuté localement en mode dossier) : 16 détections, **toutes dans 
 
 ## Prochaine action
 
-En pause après la Phase 5. À la reprise : ouvrir la PR de `feat/phase-5-learning` vers `main` (elle inclut la
-Phase 4) et observer la CI GitHub, traiter les PR Dependabot en échec, puis Phase 6 (évaluation : quiz, exercices,
-révision espacée).
+En pause après la Phase 6. À la reprise : ouvrir la PR de `feat/phase-6-assessment` vers `main` (elle inclut les
+Phases 4 et 5) et observer la CI GitHub, traiter les PR Dependabot en échec, puis Phase 7 (assistant IA).

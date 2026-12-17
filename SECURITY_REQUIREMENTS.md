@@ -135,5 +135,9 @@ l'altération. Identifiant de corrélation propagé (`X-Request-Id`).
 | IDOR sur notes, favoris, progression | SR-AZ-2 | Requêtes filtrées par l'utilisateur de session, 404 pour l'objet d'autrui | `learning.e2e-spec.ts` | ✅ Phase 5 | Faible |
 | Accès aux cours fermés | SR-AZ-1/2 | Visibilités RESTRICTED/PRIVATE (ADR-0011), accès accordé par l'équipe et audité | `learning.e2e-spec.ts`, `learning.spec.ts` (Playwright) | ✅ Phase 5 | Faible |
 | Fuite par la recherche | SR-AZ-2, SR-VAL | Filtre de visibilité en SQL, extraits sans HTML (marqueurs de contrôle rendus en `<mark>`), paramètres liés | `learning.e2e-spec.ts`, `roadmap.test.ts` | ✅ Phase 5 | Faible |
+| Falsification de score, fuite des corrigés | SR-AZ-2, SR-VAL | Score serveur sur instantané figé, vue publique sans clé, réponses au schéma strict, échéance serveur | `assessment.e2e-spec.ts`, `assessment.test.ts` | ✅ Phase 6 | Faible |
+| IDOR sur tentatives, soumissions, decks, cartes, certificats | SR-AZ-2 | Contrôle objet dans chaque service, 404 pour l'objet d'autrui | `assessment.e2e-spec.ts` | ✅ Phase 6 | Faible |
+| Rendus de fichiers et liens | SR-FILE, SR-SSRF | PDF via ClamAV + type réel, lien GitHub validé sans requête serveur | `assessment.e2e-spec.ts`, `assessment.spec.ts` (Playwright) | ✅ Phase 6 | Faible |
+| Certificats | SR-AZ-1, SR-DOS, SR-LOG | Identifiant 128 bits, vérification publique limitée par IP et minimale, révocation admin journalisée et en ajout seul | `assessment.e2e-spec.ts`, `assessment.spec.ts` | ✅ Phase 6 | Faible |
 | Abus de la recherche | SR-DOS | Limite par IP, longueur de requête et nombre de résultats bornés | `learning.e2e-spec.ts` | ✅ Phase 5 | Faible |
 | Prompt injection | SR-AI | Cloisonnement du contexte | à écrire | Phase 7 | — |

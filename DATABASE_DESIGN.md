@@ -181,6 +181,30 @@ erDiagram
   calculé par trigger (config `french`, `english` ou `simple`, titre poids A, corps poids B), index GIN plein texte
   et GIN `gin_trgm_ops` sur le titre. Extension `pg_trgm`.
 
+### 5.2 Implémentation Phase 6 (évaluation, révision, certificats)
+
+Le modèle cible ci-dessus (table `question_options`) a été remplacé par une spécification JSON par question,
+validée par un schéma strict (`@itcamp/content`) ; la vue envoyée à l'apprenant est calculée sans la clé.
+
+- `questions` : `type` (11 valeurs), `difficulty`, `points` 1–100, `spec jsonb` avec CHECK `spec->>'type' = type`,
+  `lesson_id` optionnel (recommandations), `archived_at` (une question utilisée s'archive au lieu d'être supprimée).
+- `quizzes` : durée 1–600 min, tentatives 1–100 (NULL = illimité), seuil 0–100, `reveal_policy`,
+  `required_for_certificate`, `is_published` ; `quiz_questions (quiz_id, question_id)` PK, `position` 0–199,
+  suppression d'une question utilisée refusée (`RESTRICT`).
+- `quiz_attempts (quiz_id, user_id, number)` UNIQUE ; `snapshot jsonb` (questions et clés figées au démarrage :
+  modifier la banque ne change pas une note) ; **index unique partiel** `(quiz_id, user_id) WHERE status =
+  'IN_PROGRESS'` (une seule tentative en cours, même en cas de requêtes concurrentes) ; CHECK de cohérence des
+  statuts et des scores. `quiz_responses (attempt_id, item_key)` UNIQUE, points bornés.
+- `assignments` : grille `rubric jsonb` (tableau), `allow_file OR allow_link` ; `submissions (assignment_id,
+  user_id, number)` UNIQUE, au moins un lien ou un fichier, lien `https://github.com/` (CHECK), fichier `RESTRICT`
+  (un média soumis ne peut pas être supprimé).
+- `submission_reviews` et `certificate_revocations` : **ajout seul** (trigger `itcamp_append_only`, seule la mise à
+  NULL de l'auteur par `ON DELETE SET NULL` est permise).
+- `flashcard_decks (owner_id, name)` UNIQUE, cours `SET NULL` ; `flashcards` porte l'état FSRS (CHECK :
+  difficulté ≤ 10, compteurs ≥ 0), index `(owner_id, due)` et `(deck_id, due)` ; `flashcard_reviews` : note 1–4.
+- `certificate_settings` (une ligne par cours) ; `certificates (user_id, course_id)` UNIQUE, `public_code`
+  UNIQUE au format `^[A-Z2-7]{26}$` (128 bits aléatoires), nom et titre du cours figés à la délivrance.
+
 ## 6. IA (Phase 7)
 
 `ai_documents` (source, version, `visibility`, `course_id`) → `document_chunks` (texte, position, ACL dénormalisée) →

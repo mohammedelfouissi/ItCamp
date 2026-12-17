@@ -86,6 +86,25 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 | P5-10 | Recherche : sélection de la langue par requête, synonymes, recherche dans les notes en plein texte | 3 | TODO |
 | P5-11 | Compétences et objectifs rattachés aux cours | 5 | TODO |
 
+## Phase 6 — Évaluation et mémorisation
+
+| ID | Élément | Pts | Statut |
+|----|---------|-----|--------|
+| P6-01 | Modèle : banque de questions, quiz, tentatives figées, réponses, devoirs, soumissions, corrections en ajout seul, decks, cartes FSRS, révisions, réglage et certificats, révocations ; 28 CHECK, index unique partiel « une tentative en cours », 2 triggers append-only | 8 | DONE |
+| P6-02 | 11 types de questions (schéma strict zod, vue publique sans clé, correction automatique avec points partiels) dans `@itcamp/content` | 8 | DONE |
+| P6-03 | Quiz : temps limite contrôlé par le serveur, tentatives limitées, mélange (crypto), seuil, politique d'affichage des corrigés, historique, analyse par difficulté et leçons à revoir | 8 | DONE |
+| P6-04 | Correction manuelle (questions ouvertes, code, étude de cas), barème borné, commentaire, audit | 5 | DONE |
+| P6-05 | Exercices, labs et projets : lien GitHub vérifié sans requête serveur, PDF passé par ClamAV, grille d'évaluation, décision, historique des corrections | 8 | DONE |
+| P6-06 | Flashcards : decks privés, lien optionnel à un cours, FSRS côté serveur (ts-fsrs), file de révision, statistiques de mémorisation réelles | 5 | DONE |
+| P6-07 | Certificats internes : conditions (cours terminé, quiz requis réussis), PDF avec QR code vectoriel, vérification publique limitée par IP, révocation définitive (admin, MFA) | 8 | DONE |
+| P6-08 | Statistiques pédagogiques de l'équipe du cours : achèvement, tentatives, réussite par question, rendus à évaluer | 3 | DONE |
+| P6-09 | Web : passage de quiz accessible, résultats, devoirs, révisions, certificats, page de vérification ; atelier (banque, quiz, devoirs, correction, statistiques) ; FR/EN/AR | 13 | DONE |
+| P6-10 | Tests : 8 e2e API (fuite des corrigés, score non falsifiable, IDOR, temps limite, certificats), unitaires, Playwright avec axe et CSP | 5 | DONE |
+| P6-11 | Éditeur de questions par formulaires dédiés (aujourd'hui : spécification JSON validée par le serveur, avec modèles) | 5 | TODO |
+| P6-12 | Réémission d'un certificat après révocation (aujourd'hui impossible : un certificat par apprenant et par cours) et noms en écritures non latines (police embarquée) | 3 | TODO |
+| P6-13 | Limite par IP de la vérification publique : transmettre l'IP du visiteur quand la page est rendue par le serveur web (aujourd'hui l'IP vue est celle du serveur web, limite partagée) | 2 | TODO |
+| P6-14 | Exécution de code des exercices dans un bac à sable (ADR-0007), génération de cartes par IA (Phase 7) | — | TODO |
+
 ## Chaîne logicielle (transverse)
 
 | ID | Élément | Pts | Statut |
