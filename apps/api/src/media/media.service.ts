@@ -124,6 +124,8 @@ export class MediaService {
         UNION ALL
         SELECT 1 FROM course_publications
         WHERE jsonb_path_exists(snapshot, '$.** ? (@.mediaId == $id)', jsonb_build_object('id', ${mediaId}::text))
+        UNION ALL
+        SELECT 1 FROM submissions WHERE media_id = ${mediaId}::uuid
       ) AS found`;
     return rows[0]?.found === true;
   }
@@ -401,6 +403,21 @@ export class MediaService {
           }
         : {}),
     };
+  }
+
+  /**
+   * URL présignée courte d'un fichier, SANS contrôle d'accès : réservée aux services qui ont déjà autorisé
+   * l'appelant (ex. soumission d'exercice vue par son auteur ou l'équipe du cours).
+   */
+  async signedFileUrl(id: string) {
+    const asset = await this.load(id);
+    this.assertAvailable(asset);
+    if (asset.kind === 'VIDEO') throw mediaNotFound();
+    const url = await this.storage.presignDownload(asset.objectKey!, {
+      contentType: asset.detectedType ?? undefined,
+      filename: asset.originalName,
+    });
+    return { url, expiresAt: new Date(Date.now() + this.storage.presignSeconds * 1000) };
   }
 
   /** URL présignée de courte durée pour une image ou un document. */

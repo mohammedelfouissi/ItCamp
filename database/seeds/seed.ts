@@ -28,6 +28,7 @@ const PERMISSIONS: Record<string, readonly string[]> = {
     'course:publish',
     'audit:read',
     'media:manage',
+    'certificate:revoke',
   ],
   super_admin: [
     'role:assign:admin',

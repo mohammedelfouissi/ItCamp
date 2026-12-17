@@ -120,7 +120,7 @@ describe('Apprentissage (e2e, Phase 5)', () => {
 
   it('visibilités : RESTRICTED listé sans contenu, PRIVATE invisible sans inscription', async () => {
     const list = await anon.get(`/api/v1/catalog/courses?q=${RUN}&limit=50`);
-    const slugs = (list.body.items as { slug: string }[]).map((c) => c.slug);
+    const slugs = (list.body.items as unknown as { slug: string }[]).map((c) => c.slug);
     expect(slugs).toContain(open.slug);
     expect(slugs).toContain(restricted.slug);
     expect(slugs).not.toContain(hidden.slug);
@@ -165,7 +165,9 @@ describe('Apprentissage (e2e, Phase 5)', () => {
     expect((await bob.get(`/api/v1/catalog/courses/${hidden.slug}`)).status).toBe(404);
 
     const list = await owner.get(`/api/v1/authoring/courses/${hidden.id}/enrollments`);
-    expect((list.body.items as { email: string }[]).map((i) => i.email)).toContain(aliceEmail);
+    expect((list.body.items as unknown as { email: string }[]).map((i) => i.email)).toContain(
+      aliceEmail,
+    );
     expect(
       (
         await owner.send(
@@ -222,9 +224,9 @@ describe('Apprentissage (e2e, Phase 5)', () => {
     expect(done.body).toMatchObject({ status: 'COMPLETED', percent: 100, resume: null });
 
     const dashboard = await alice.get('/api/v1/learning/dashboard');
-    const item = (dashboard.body.items as { course: { slug: string }; percent: number }[]).find(
-      (i) => i.course.slug === open.slug,
-    );
+    const item = (
+      dashboard.body.items as unknown as { course: { slug: string }; percent: number }[]
+    ).find((i) => i.course.slug === open.slug);
     expect(item?.percent).toBe(100);
     expect((await bob.get('/api/v1/learning/dashboard')).body.items).toEqual([]);
 
@@ -276,7 +278,9 @@ describe('Apprentissage (e2e, Phase 5)', () => {
 
     const found = await alice.get('/api/v1/learning/notes?q=LISTES');
     expect(found.body.items).toHaveLength(1);
-    expect((found.body.items as { lesson: { slug: string } }[])[0]?.lesson.slug).toBe(first);
+    expect((found.body.items as unknown as { lesson: { slug: string } }[])[0]?.lesson.slug).toBe(
+      first,
+    );
     expect((await alice.patch(`/api/v1/learning/notes/${id}`, { body: 'Relu' })).status).toBe(200);
 
     const md = await alice.get(`/api/v1/learning/notes/export?format=markdown&course=${open.slug}`);
@@ -333,7 +337,7 @@ describe('Apprentissage (e2e, Phase 5)', () => {
   it('recherche : plein texte, fautes de frappe, filtrée par permissions, sans HTML', async () => {
     const anonHits = await anon.get(`/api/v1/search?q=${word}`);
     expect(anonHits.status).toBe(200);
-    const anonItems = anonHits.body.items as {
+    const anonItems = anonHits.body.items as unknown as {
       kind: string;
       course: { slug: string };
       lesson: { slug: string } | null;
@@ -347,7 +351,7 @@ describe('Apprentissage (e2e, Phase 5)', () => {
     );
 
     const mine = await bob.get(`/api/v1/search?q=${word}`);
-    const lesson = (mine.body.items as { kind: string; snippet: string | null }[]).find(
+    const lesson = (mine.body.items as unknown as { kind: string; snippet: string | null }[]).find(
       (i) => i.kind === 'LESSON',
     );
     expect(lesson?.snippet).toContain(`\u0001${word}\u0002`);
@@ -355,9 +359,9 @@ describe('Apprentissage (e2e, Phase 5)', () => {
 
     // Faute de frappe sur un titre (similarité trigramme).
     const typo = await anon.get(`/api/v1/search?q=${encodeURIComponent(`Cours ouvrt ${RUN}`)}`);
-    expect((typo.body.items as { course: { slug: string } }[]).map((i) => i.course.slug)).toContain(
-      open.slug,
-    );
+    expect(
+      (typo.body.items as unknown as { course: { slug: string } }[]).map((i) => i.course.slug),
+    ).toContain(open.slug);
     expect((await anon.get('/api/v1/search?q=a')).status).toBe(400);
   });
 
