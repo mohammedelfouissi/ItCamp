@@ -9,12 +9,19 @@ réellement observés ; rien n'est extrapolé.
 de `feat/phase-5-learning`). **Développement en pause** à la demande de l'utilisateur après la Phase 6. Prochaine
 phase : Phase 7 (assistant IA).
 
-État des branches et PR (GitHub) :
-- PR #8 (Phase 2) et PR #9 (Phase 3) : fusionnées dans `main` par l'utilisateur le 2026-12-15.
-- `feat/phase-4-media`, `feat/phase-5-learning` : poussées, pas de PR.
-- `feat/phase-6-assessment` : poussée, pas de PR ; contient aussi les Phases 4 et 5. Une seule PR vers `main`
-  depuis cette branche suffit (ou des PR successives Phase 4, 5 puis 6).
-- PR Dependabot #1 à #7 : toujours en échec, non traitées.
+État des branches et PR (GitHub), vérifié le 2026-12-17 :
+- PR #8 (Phase 2) et PR #9 (Phase 3) : fusionnées dans `main`.
+- PR #11 (`feat/phase-4-media`, ouverte par l'utilisateur) : CI verte (4 jobs).
+- `feat/phase-6-assessment` : contient les Phases 4, 5 et 6 et les correctifs GitHub ci-dessous ; CI verte sur
+  GitHub (run #18 : lint, typecheck, tests, build ; Gitleaks ; Semgrep ; images + Trivy + SBOM). Pas de PR.
+- Dependabot : #1 à #5 et #7 fermées par Dependabot (déjà appliquées ou remplacées). #10 (`@types/node` 26) est
+  couverte par `feat/phase-6-assessment` et sera fermée par Dependabot après fusion. #6 (TypeScript 7) échoue au
+  lint (typescript-eslint ne prend pas TS 7 en charge) : TypeScript majeur désormais ignoré par Dependabot
+  (ADR-0002), PR à fermer.
+
+Correctifs GitHub (2026-12-17) : `@types/node` 22 → 26 (aligné sur Node 26), TypeScript 7 ignoré par Dependabot,
+CI lancée aussi sur les pushs des branches `feat/**`, `gitleaks-action` v3.0.0 (Node 24 ; la v2 tournait sur
+Node 20, retiré des runners GitHub).
 
 ### Phase 6 — livré (ADR-0012)
 - Banque de questions par cours, 11 types (QCM unique et multiple, vrai/faux, réponse courte, ouverte, texte à
