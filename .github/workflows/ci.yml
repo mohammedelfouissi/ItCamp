@@ -1,10 +1,11 @@
-# CI ItCamp — Phases 1-4 : installation reproductible, lint, typecheck, tests (unitaires + e2e sur vrais services),
+# CI ItCamp — Phases 1-6 : installation reproductible, lint, typecheck, tests (unitaires + e2e sur vrais services),
 # build, analyse des dépendances, détection de secrets, SAST, construction et scan des images.
 name: CI
 
 on:
   push:
-    branches: [main]
+    # Les branches de phase sont aussi vérifiées avant l'ouverture de leur PR.
+    branches: [main, 'feat/**']
   pull_request:
 
 permissions:

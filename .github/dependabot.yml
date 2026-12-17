@@ -5,6 +5,11 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     open-pull-requests-limit: 10
+    ignore:
+      # TypeScript 7 (compilateur natif) : typescript-eslint, Nest CLI et ts-jest ne le prennent pas encore en
+      # charge (le lint échoue). Migration réévaluée en Phase 8 (ADR-0002) ; correctifs 6.x toujours proposés.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
