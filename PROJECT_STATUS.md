@@ -28,7 +28,7 @@ l'utilisateur et les décisions de [PRODUCTION.md](docs/operations/PRODUCTION.md
 | ZAP | API connectée : 0 échec, 3 avertissements ; site : 0 échec, 9 avertissements ([SECURITY](docs/reports/SECURITY.md)) |
 | HTTPS de production, base neuve, en local | inscription, vérification, connexion, cookies `__Host-`, MFA exigée pour un administrateur |
 | Semgrep, Gitleaks | aucun secret ; 3 constats Semgrep (en-tête `Host` transmis par nginx) corrigés, relance à 0 sur nginx |
-| CI GitHub | commit `476603f` : qualité, API, Chrome, Firefox, WebKit, Lighthouse, Semgrep, Gitleaks, service IA réussis ; Trivy : 4 images sur 5, `gosu` retiré ensuite de l'image de sauvegarde |
+| CI GitHub | commit `ec2f965` : tous les contrôles réussis (API, Chrome, Firefox, WebKit, Lighthouse, Semgrep, Gitleaks, service IA, 5 images Docker) |
 
 ### Reste ouvert (Phase 8)
 - Objectif de 500 utilisateurs simultanés, à mesurer sur l'hébergement choisi.
@@ -422,6 +422,6 @@ Gitleaks (exécuté localement en mode dossier) : 16 détections, **toutes dans 
 
 ## Prochaine action
 
-En pause, développement terminé. À faire par l'utilisateur : ouvrir et fusionner les PR dans l'ordre (Phase 6, qui contient
-les Phases 4 et 5, puis 7, puis 8), puis prendre les décisions de [PRODUCTION.md](docs/operations/PRODUCTION.md) avant toute
-mise en ligne.
+En pause, développement terminé. À faire par l'utilisateur : ouvrir et fusionner la PR de `feat/phase-8-industrialization`
+vers `main` (elle contient les Phases 5 à 8), puis prendre les décisions de
+[PRODUCTION.md](docs/operations/PRODUCTION.md) avant toute mise en ligne.
