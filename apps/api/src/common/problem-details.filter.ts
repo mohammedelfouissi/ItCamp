@@ -83,6 +83,11 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       const retryAfter = (exception as { retryAfterSeconds?: unknown }).retryAfterSeconds;
       if (typeof retryAfter === 'number') response.setHeader('Retry-After', String(retryAfter));
       if (status >= 500) detail = 'Une erreur inattendue est survenue.';
+    } else if (isDatabaseOverload(exception)) {
+      status = HttpStatus.SERVICE_UNAVAILABLE;
+      code = 'overloaded';
+      detail = 'Le service est très sollicité. Réessayez dans quelques secondes.';
+      response.setHeader('Retry-After', '5');
     } else if (isBodyParserError(exception)) {
       status = exception.status;
       detail =
@@ -111,6 +116,16 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     response.status(status).type('application/problem+json').json(body);
   }
+}
+
+/**
+ * Saturation de PostgreSQL vue par Prisma : transaction (P2028) ou connexion (P2024) non obtenue à temps. Rien n'a
+ * été enregistré : le client peut réessayer sans risque de doublon.
+ */
+function isDatabaseOverload(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const code = (error as { code?: unknown }).code;
+  return code === 'P2028' || code === 'P2024';
 }
 
 function isBodyParserError(error: unknown): error is { status: number; type: string } {

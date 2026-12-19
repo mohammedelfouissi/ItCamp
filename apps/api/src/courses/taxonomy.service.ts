@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
+import { topologicalOrder } from '@itcamp/content';
 import type { AuthContext } from '../auth/auth.types';
 import type { RequestContext } from '../common/request-context';
 import { PrismaService } from '../database/prisma.service';
@@ -7,6 +8,7 @@ import { isUniqueViolation, notFound } from './course-access';
 import type {
   DomainDto,
   PathDto,
+  RoadmapDto,
   TaxonomyItemDto,
   UpdateDomainDto,
   UpdatePathDto,
@@ -155,15 +157,78 @@ export class TaxonomyService {
           description: true,
           domainId: true,
           isPublished: true,
-          courses: { orderBy: { position: 'asc' }, select: { courseId: true } },
+          courses: {
+            orderBy: { position: 'asc' },
+            select: { courseId: true, x: true, y: true, course: { select: { title: true } } },
+          },
+          edges: { select: { fromCourseId: true, toCourseId: true } },
         },
       })
       .then((items) => ({
-        items: items.map(({ courses, ...p }) => ({
+        items: items.map(({ courses, edges, ...p }) => ({
           ...p,
           courseIds: courses.map((c) => c.courseId),
+          roadmap: {
+            nodes: courses.map((c) => ({
+              courseId: c.courseId,
+              title: c.course.title,
+              x: c.x,
+              y: c.y,
+            })),
+            edges: edges.map((e) => ({ from: e.fromCourseId, to: e.toCourseId })),
+          },
         })),
       }));
+  }
+
+  /**
+   * Roadmap d'un parcours (FR-LRN-5) : positions des nœuds et dépendances « A avant B » entre ses cours.
+   * Refuse les cours hors du parcours et tout cycle (tri topologique), remplace l'ensemble en une transaction.
+   */
+  setRoadmap(auth: AuthContext, id: string, dto: RoadmapDto, ctx: RequestContext) {
+    return this.guard(auth, 'path', 'updated', ctx, () =>
+      this.db.$transaction(async (tx) => {
+        const members = await tx.learningPathCourse.findMany({
+          where: { pathId: id },
+          orderBy: { position: 'asc' },
+          select: { courseId: true },
+        });
+        if (members.length === 0) {
+          await tx.learningPath.findUniqueOrThrow({ where: { id }, select: { id: true } });
+        }
+        const ids = members.map((m) => m.courseId);
+        const known = new Set(ids);
+        const edges = dto.edges.map((e) => ({ from: e.from, to: e.to }));
+        const unique = new Set(edges.map((e) => `${e.from}>${e.to}`));
+        if (
+          unique.size !== edges.length ||
+          dto.nodes.some((n) => !known.has(n.courseId)) ||
+          edges.some((e) => !known.has(e.from) || !known.has(e.to))
+        ) {
+          throw new BadRequestException({
+            message: 'Roadmap invalide : cours hors du parcours ou dépendance en double.',
+            code: 'invalid_roadmap',
+          });
+        }
+        if (topologicalOrder(ids, edges) === null) {
+          throw new BadRequestException({
+            message: 'Ces dépendances forment un cycle.',
+            code: 'roadmap_cycle',
+          });
+        }
+        for (const node of dto.nodes) {
+          await tx.learningPathCourse.update({
+            where: { pathId_courseId: { pathId: id, courseId: node.courseId } },
+            data: { x: node.x, y: node.y },
+          });
+        }
+        await tx.roadmapEdge.deleteMany({ where: { pathId: id } });
+        await tx.roadmapEdge.createMany({
+          data: edges.map((e) => ({ pathId: id, fromCourseId: e.from, toCourseId: e.to })),
+        });
+        return { id };
+      }),
+    );
   }
 
   createPath(auth: AuthContext, dto: PathDto, ctx: RequestContext) {
@@ -191,10 +256,22 @@ export class TaxonomyService {
     return this.guard(auth, 'path', 'updated', ctx, () =>
       this.db.$transaction(async (tx) => {
         await tx.learningPath.findUniqueOrThrow({ where: { id }, select: { id: true } });
-        await tx.learningPathCourse.deleteMany({ where: { pathId: id } });
-        await tx.learningPathCourse.createMany({
-          data: courseIds.map((courseId, position) => ({ pathId: id, courseId, position })),
+        // Les cours conservés gardent leur position dans la roadmap et leurs dépendances ; les cours retirés
+        // emportent leurs dépendances (cascade). Positions décalées d'abord pour respecter l'unicité.
+        await tx.learningPathCourse.deleteMany({
+          where: { pathId: id, courseId: { notIn: courseIds } },
         });
+        await tx.learningPathCourse.updateMany({
+          where: { pathId: id },
+          data: { position: { increment: 1000 } },
+        });
+        for (const [position, courseId] of courseIds.entries()) {
+          await tx.learningPathCourse.upsert({
+            where: { pathId_courseId: { pathId: id, courseId } },
+            create: { pathId: id, courseId, position },
+            update: { position },
+          });
+        }
         return { id };
       }),
     );

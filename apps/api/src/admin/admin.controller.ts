@@ -20,10 +20,11 @@ import { AuditService } from '../audit/audit.service';
 import { requestContext } from '../common/request-context';
 import { PrismaService } from '../database/prisma.service';
 import { ADMIN_ASSIGNABLE_ROLES, type AuthContext } from '../auth/auth.types';
+import { SessionService } from '../auth/session.service';
 import { CurrentAuth, RequirePermissions } from '../auth/decorators';
 import { APP_CONFIG } from '../config/config.module';
 import type { AppConfig } from '../config/env.schema';
-import { AssignRoleDto, CursorQueryDto, RoleParamDto } from './dto';
+import { AssignRoleDto, CursorQueryDto, RoleParamDto, UserStatusDto } from './dto';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -34,6 +35,7 @@ export class AdminController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly sessions: SessionService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -128,18 +130,20 @@ export class AdminController {
       select: { id: true },
     });
     if (!role) throw new NotFoundException({ message: 'Rôle introuvable.', code: 'not_found' });
-    if (params.role === 'super_admin') {
-      const remaining = await this.prisma.client.userRole.count({
-        where: { roleId: role.id, userId: { not: userId } },
-      });
-      if (remaining === 0) {
-        throw new BadRequestException({
-          message: 'Impossible de retirer le dernier super administrateur.',
-          code: 'last_super_admin',
-        });
-      }
-    }
     await this.prisma.client.$transaction(async (tx) => {
+      if (params.role === 'super_admin') {
+        // Verrou : deux retraits simultanés ne peuvent pas supprimer les deux derniers super administrateurs.
+        await tx.$queryRaw`SELECT 1 FROM roles WHERE id = ${role.id}::uuid FOR UPDATE`;
+        const remaining = await tx.userRole.count({
+          where: { roleId: role.id, userId: { not: userId } },
+        });
+        if (remaining === 0) {
+          throw new BadRequestException({
+            message: 'Impossible de retirer le dernier super administrateur.',
+            code: 'last_super_admin',
+          });
+        }
+      }
       const deleted = await tx.userRole.deleteMany({ where: { userId, roleId: role.id } });
       if (deleted.count === 0)
         throw new NotFoundException({ message: 'Attribution introuvable.', code: 'not_found' });
@@ -155,6 +159,53 @@ export class AdminController {
         tx,
       );
     });
+  }
+
+  /** Suspension : connexion refusée et sessions fermées aussitôt. Réversible. */
+  @Post('users/:id/status')
+  @HttpCode(204)
+  @RequirePermissions('user:update')
+  async setStatus(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', new ParseUUIDPipe({ version: '4' })) userId: string,
+    @Body() dto: UserStatusDto,
+    @Req() req: Request,
+  ) {
+    const user = await this.prisma.client.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: { roles: { select: { role: { select: { key: true } } } } },
+    });
+    if (!user)
+      throw new NotFoundException({ message: 'Utilisateur introuvable.', code: 'not_found' });
+    // Mêmes règles que pour les rôles : jamais soi-même, et un compte administratif exige un super administrateur.
+    const keys = user.roles.map((r) => r.role.key);
+    const privileged = ADMIN_ASSIGNABLE_ROLES.find((role) => keys.includes(role));
+    this.assertCanManageRole(auth, userId, privileged ?? 'learner');
+    const suspend = dto.status === 'SUSPENDED';
+    await this.prisma.client.$transaction(async (tx) => {
+      // Un compte jamais vérifié ne peut pas être activé par ce biais.
+      const updated = await tx.user.updateMany({
+        where: { id: userId, deletedAt: null, status: suspend ? 'ACTIVE' : 'SUSPENDED' },
+        data: { status: dto.status },
+      });
+      if (updated.count === 0) {
+        throw new BadRequestException({
+          message: 'Ce changement de statut est impossible.',
+          code: 'invalid_status_change',
+        });
+      }
+      await this.audit.record(
+        {
+          actorId: auth.userId,
+          action: suspend ? 'user.suspended' : 'user.reactivated',
+          targetType: 'user',
+          targetId: userId,
+        },
+        requestContext(req),
+        tx,
+      );
+    });
+    if (suspend) await this.sessions.revokeAllForUser(userId);
   }
 
   @Get('audit-logs')

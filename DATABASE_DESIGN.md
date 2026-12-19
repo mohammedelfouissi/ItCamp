@@ -164,10 +164,55 @@ erDiagram
 - `flashcards` porte l'état FSRS (`stability`, `difficulty`, `due_at`, `state`, `reps`, `lapses`) ; index `(owner_id, due_at)`.
 - `certificates.public_code` UNIQUE (identifiant non devinable, 128 bits).
 
-## 6. IA (Phase 7)
+### 5.1 Implémentation Phase 5 (apprentissage)
 
-`ai_documents` (source, version, `visibility`, `course_id`) → `document_chunks` (texte, position, ACL dénormalisée) →
-`embeddings` (`vector(768)` configurable, index HNSW). `ai_usage_records` pour quotas et coûts.
+- `enrollments (user_id, course_id)` UNIQUE ; `status` ACTIVE/COMPLETED/WITHDRAWN, `source` SELF/GRANTED.
+  CHECK : `completed_at` renseigné si et seulement si COMPLETED ; `granted_by_id` seulement si GRANTED.
+  Index `(user_id, last_activity_at DESC)` pour le tableau de bord.
+- `lesson_progress (enrollment_id, lesson_id)` UNIQUE ; `read_percent` 0–100, `video_seconds` 0–86 400 ;
+  `lesson_id` sans clé étrangère (la leçon peut disparaître d'une version publiée, la progression reste).
+- `notes` : `body` non vide (≤ 5 000), ancrage section (`block_id`) ou vidéo seulement avec une leçon.
+- `collections (user_id, name)` UNIQUE ; `bookmarks (user_id, course_id, lesson_key)` UNIQUE, `lesson_key` = '' (cours)
+  ou UUID ; suppression d'une collection → favoris conservés (`SET NULL`).
+- `learning_path_courses` reçoit `x`, `y` (tous deux nuls ou renseignés) ; `roadmap_edges (path_id, from, to)` avec
+  clés étrangères composites vers les cours du parcours, sans boucle (CHECK) ; l'absence de cycle est vérifiée par
+  l'API (tri topologique).
+- `search_documents` : un document par cours et par leçon de la dernière publication en ligne, `search tsvector`
+  calculé par trigger (config `french`, `english` ou `simple`, titre poids A, corps poids B), index GIN plein texte
+  et GIN `gin_trgm_ops` sur le titre. Extension `pg_trgm`.
+
+### 5.2 Implémentation Phase 6 (évaluation, révision, certificats)
+
+Le modèle cible ci-dessus (table `question_options`) a été remplacé par une spécification JSON par question,
+validée par un schéma strict (`@itcamp/content`) ; la vue envoyée à l'apprenant est calculée sans la clé.
+
+- `questions` : `type` (11 valeurs), `difficulty`, `points` 1–100, `spec jsonb` avec CHECK `spec->>'type' = type`,
+  `lesson_id` optionnel (recommandations), `archived_at` (une question utilisée s'archive au lieu d'être supprimée).
+- `quizzes` : durée 1–600 min, tentatives 1–100 (NULL = illimité), seuil 0–100, `reveal_policy`,
+  `required_for_certificate`, `is_published` ; `quiz_questions (quiz_id, question_id)` PK, `position` 0–199,
+  suppression d'une question utilisée refusée (`RESTRICT`).
+- `quiz_attempts (quiz_id, user_id, number)` UNIQUE ; `snapshot jsonb` (questions et clés figées au démarrage :
+  modifier la banque ne change pas une note) ; **index unique partiel** `(quiz_id, user_id) WHERE status =
+  'IN_PROGRESS'` (une seule tentative en cours, même en cas de requêtes concurrentes) ; CHECK de cohérence des
+  statuts et des scores. `quiz_responses (attempt_id, item_key)` UNIQUE, points bornés.
+- `assignments` : grille `rubric jsonb` (tableau), `allow_file OR allow_link` ; `submissions (assignment_id,
+  user_id, number)` UNIQUE, au moins un lien ou un fichier, lien `https://github.com/` (CHECK), fichier `RESTRICT`
+  (un média soumis ne peut pas être supprimé).
+- `submission_reviews` et `certificate_revocations` : **ajout seul** (trigger `itcamp_append_only`, seule la mise à
+  NULL de l'auteur par `ON DELETE SET NULL` est permise).
+- `flashcard_decks (owner_id, name)` UNIQUE, cours `SET NULL` ; `flashcards` porte l'état FSRS (CHECK :
+  difficulté ≤ 10, compteurs ≥ 0), index `(owner_id, due)` et `(deck_id, due)` ; `flashcard_reviews` : note 1–4.
+- `certificate_settings` (une ligne par cours) ; `certificates (user_id, course_id)` UNIQUE, `public_code`
+  UNIQUE au format `^[A-Z2-7]{26}$` (128 bits aléatoires), nom et titre du cours figés à la délivrance.
+
+## 6. IA (Phase 7, ADR-0013)
+
+- `ai_chunks` : passages des leçons publiées (publication, cours, leçon, position, section, texte, empreinte),
+  `embedding vector` nullable (CHECK : 768 dimensions, modèle renseigné si et seulement si le vecteur existe), index
+  HNSW d'expression. Les droits ne sont pas copiés : ils sont vérifiés à chaque requête.
+- `ai_conversations` et `ai_messages` : privés, supprimables par leur auteur et supprimés avec son compte ; sources en JSON.
+- `ai_drafts` : questions et flashcards générées, en attente d'une décision humaine (CHECK sur la date de décision).
+- `ai_usage_records` : jetons et durées pour les quotas et le budget, sans aucun texte.
 
 ## 7. Index prévus (extrait)
 
@@ -184,4 +229,5 @@ erDiagram
 - Comptes : `itcamp_migrator` (propriétaire du schéma, migrations) et `itcamp_app` (DML, sans `UPDATE/DELETE` sur `audit_logs`). Script : `infrastructure/docker/postgres/init/01-roles.sql` (Phase 2 pour la séparation effective en runtime).
 - PostgreSQL non publié hors réseau Docker (port lié à `127.0.0.1` en dev uniquement).
 - `statement_timeout` applicatif (5 s) et pool limité (`connection_limit`).
-- Sauvegardes : `pg_dump` chiffré (dev) ; WAL archiving / PITR pour atteindre RPO 1 h en production (Phase 8).
+- Comptes : propriétaire pour les migrations, `itcamp_app` pour l'application, sans droit sur le schéma (ADR-0014).
+- Sauvegardes : `pg_dump` chiffré, restauration vérifiée ([BACKUP](docs/operations/BACKUP.md)). L'archivage WAL, nécessaire au RPO de 1 h, dépend de l'hébergement et n'est pas en place.

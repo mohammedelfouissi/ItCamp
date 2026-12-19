@@ -24,17 +24,17 @@ gantt
   axisFormat  %s
   section Fondations
   Phase 0 :done, p0, 0, 1
-  Phase 1 :active, p1, 1, 2
+  Phase 1 :done, p1, 1, 2
   section Cœur
-  Phase 2 :p2, 2, 3
-  Phase 3 :p3, 3, 4
-  Phase 4 :p4, 4, 5
+  Phase 2 :done, p2, 2, 3
+  Phase 3 :done, p3, 3, 4
+  Phase 4 :done, p4, 4, 5
   section Valeur apprenant
-  Phase 5 :p5, 5, 6
-  Phase 6 :p6, 6, 7
-  Phase 7 :p7, 7, 8
+  Phase 5 :done, p5, 5, 6
+  Phase 6 :done, p6, 6, 7
+  Phase 7 :done, p7, 7, 8
   section Production
-  Phase 8 :p8, 8, 9
+  Phase 8 :done, p8, 8, 9
 ```
 
 La mise en production nécessite une validation humaine explicite (sécurité, infrastructure, confidentialité).

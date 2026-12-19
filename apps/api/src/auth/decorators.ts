@@ -29,3 +29,13 @@ export const CurrentAuth = createParamDecorator((_data: unknown, ctx: ExecutionC
   if (!auth) throw new Error('CurrentAuth utilisé sur une route publique');
   return auth satisfies AuthContext;
 });
+
+/**
+ * Contexte d'authentification facultatif, pour une route `@Public()` qui s'enrichit quand le visiteur est connecté
+ * (inscription, progression). Une session dont le second facteur n'est pas vérifié compte comme anonyme.
+ */
+export const OptionalAuth = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
+  const auth = ctx.switchToHttp().getRequest<AuthenticatedRequest>().auth;
+  if (!auth || (auth.mfaEnabled && !auth.mfaVerified)) return null;
+  return auth satisfies AuthContext;
+});

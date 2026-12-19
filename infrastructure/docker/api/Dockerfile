@@ -28,11 +28,11 @@ RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @it
  && pnpm --filter @itcamp/api build \
  && pnpm --filter @itcamp/api deploy --prod /out
 
-# Étape de migration : exécutée une fois par le service `migrate` du docker-compose.
+# Migrations, rôles et permissions de référence (idempotent), compte SQL de l'application : exécutée une fois par le service `migrate` du docker-compose.
 FROM build AS migrate
 WORKDIR /repo/database
 USER node
-CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
+CMD ["sh", "-c", "pnpm exec prisma migrate deploy && node dist/seeds/seed.js && node dist/scripts/app-role.js"]
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production

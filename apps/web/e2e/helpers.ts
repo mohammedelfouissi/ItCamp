@@ -3,6 +3,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
+import { generate } from 'otplib';
 
 export const MAILPIT = process.env.MAILPIT_API_URL ?? 'http://localhost:8025';
 // Mot de passe de test généré à chaque exécution (aucune valeur fixe dans le dépôt).
@@ -27,6 +28,8 @@ export async function watchCsp(page: Page): Promise<string[]> {
 
 export async function expectAccessible(page: Page) {
   const results = await new AxeBuilder({ page })
+    // Lecteur YouTube : page d'un tiers, hors de notre contrôle (titre du cadre vérifié par block-renderer.test.tsx).
+    .exclude('iframe[src*="youtube-nocookie.com"]')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(
@@ -95,5 +98,53 @@ export function grantRole(email: string, role: string) {
       '--confirm',
     ],
     { cwd: API_DIR, stdio: 'pipe' },
+  );
+}
+
+/** Rôle privilégié : activation de la MFA depuis « Mon compte », code TOTP calculé à partir de la clé affichée. */
+export async function enrollMfa(page: Page) {
+  await page.goto('/fr/account');
+  await page.getByRole('button', { name: 'Configurer' }).click();
+  const key = page.getByText('Clé de configuration').locator('xpath=following-sibling::p[1]');
+  const secret = (await key.innerText()).replace(/\s/g, '');
+  await page.getByLabel('Code à 6 chiffres').fill(await generate({ secret }));
+  await page.getByRole('button', { name: 'Activer' }).click();
+  await page
+    .getByRole('button', { name: 'J’ai enregistré mes codes' })
+    .or(page.getByRole('button', { name: "J'ai enregistré mes codes" }))
+    .click();
+  // Les données du serveur se rechargent ensuite : partir avant la fin ferait revenir Firefox et Safari sur la page.
+  await expect(
+    page.getByRole('button', { name: 'Générer de nouveaux codes de récupération' }),
+  ).toBeVisible();
+}
+
+/**
+ * Appel de l'API depuis la page (même origine, cookies de session et jeton CSRF du navigateur), pour préparer
+ * des données sans repasser par toute l'interface déjà couverte par d'autres tests.
+ */
+export async function api<T = Record<string, unknown>>(
+  page: Page,
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: T }> {
+  return page.evaluate(
+    async ({ method, path, body }) => {
+      const csrf = /(?:^|; )(?:__Host-)?itc_csrf=([^;]+)/.exec(document.cookie)?.[1];
+      const response = await fetch(`/api/v1${path}`, {
+        method,
+        credentials: 'same-origin',
+        headers: {
+          accept: 'application/json',
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(csrf ? { 'x-csrf-token': decodeURIComponent(csrf) } : {}),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const text = await response.text();
+      return { status: response.status, body: (text ? JSON.parse(text) : {}) as T };
+    },
+    { method, path, body },
   );
 }

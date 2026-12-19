@@ -17,7 +17,7 @@ const ROLES = [
 ] as const;
 
 const PERMISSIONS: Record<string, readonly string[]> = {
-  learner: ['profile:read', 'profile:update', 'course:read', 'enrollment:create'],
+  learner: ['profile:read', 'profile:update', 'course:read', 'enrollment:create', 'ai:use'],
   instructor: ['course:create', 'course:update:own', 'course:submit:own', 'media:upload'],
   editor: ['course:review', 'course:approve', 'article:update'],
   admin: [
@@ -28,6 +28,8 @@ const PERMISSIONS: Record<string, readonly string[]> = {
     'course:publish',
     'audit:read',
     'media:manage',
+    'certificate:revoke',
+    'ai:manage',
   ],
   super_admin: [
     'role:assign:admin',

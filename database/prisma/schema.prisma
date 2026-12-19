@@ -63,6 +63,25 @@ model User {
   publications            CoursePublication[]      @relation("PublicationCreatedBy")
   courseStatusChanges     CourseStatusChange[]     @relation("CourseStatusActor")
   mediaAssets             MediaAsset[]             @relation("MediaOwner")
+  enrollments             Enrollment[]             @relation("EnrollmentUser")
+  grantedEnrollments      Enrollment[]             @relation("EnrollmentGrantedBy")
+  notes                   Note[]
+  collections             Collection[]
+  bookmarks               Bookmark[]
+  quizAttempts            QuizAttempt[]
+  gradedResponses         QuizResponse[]           @relation("ResponseGrader")
+  submissions             Submission[]
+  submissionReviews       SubmissionReview[]
+  flashcardDecks          FlashcardDeck[]
+  flashcards              Flashcard[]
+  flashcardReviews        FlashcardReview[]
+  certificates            Certificate[]
+  certificateRevocations  CertificateRevocation[]
+  certificateSettings     CertificateSetting[]
+  authoredQuestions       Question[]
+  aiConversations         AiConversation[]
+  aiDrafts                AiDraft[]
+  aiUsage                 AiUsageRecord[]
 
   @@index([status])
   @@map("users")
@@ -375,15 +394,25 @@ model Course {
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  domain        Domain?              @relation(fields: [domainId], references: [id], onDelete: SetNull)
-  owner         User                 @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  categories    CourseCategory[]
-  tags          CourseTag[]
-  modules       Module[]
-  lessons       Lesson[]
-  publications  CoursePublication[]
-  statusChanges CourseStatusChange[]
-  paths         LearningPathCourse[]
+  domain             Domain?              @relation(fields: [domainId], references: [id], onDelete: SetNull)
+  owner              User                 @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  categories         CourseCategory[]
+  tags               CourseTag[]
+  modules            Module[]
+  lessons            Lesson[]
+  publications       CoursePublication[]
+  statusChanges      CourseStatusChange[]
+  paths              LearningPathCourse[]
+  enrollments        Enrollment[]
+  notes              Note[]
+  bookmarks          Bookmark[]
+  questions          Question[]
+  quizzes            Quiz[]
+  assignments        Assignment[]
+  decks              FlashcardDeck[]
+  certificates       Certificate[]
+  certificateSetting CertificateSetting?
+  aiDrafts           AiDraft[]
 
   @@index([ownerId])
   @@index([status])
@@ -484,8 +513,10 @@ model CoursePublication {
   createdById String?  @map("created_by_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  createdBy User?  @relation("PublicationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdBy       User?            @relation("PublicationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  searchDocuments SearchDocument[]
+  aiChunks        AiChunk[]
 
   @@unique([courseId, number])
   @@index([courseId, liveFrom(sort: Desc)])
@@ -521,17 +552,38 @@ model LearningPath {
 
   domain  Domain?              @relation(fields: [domainId], references: [id], onDelete: SetNull)
   courses LearningPathCourse[]
+  edges   RoadmapEdge[]
 
   @@map("learning_paths")
+}
+
+/// Dépendance « suivre A avant B » entre deux cours d'un même parcours. Acyclique (vérifié par le service).
+model RoadmapEdge {
+  pathId       String @map("path_id") @db.Uuid
+  fromCourseId String @map("from_course_id") @db.Uuid
+  toCourseId   String @map("to_course_id") @db.Uuid
+
+  path LearningPath       @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  from LearningPathCourse @relation("RoadmapEdgeFrom", fields: [pathId, fromCourseId], references: [pathId, courseId], onDelete: Cascade)
+  to   LearningPathCourse @relation("RoadmapEdgeTo", fields: [pathId, toCourseId], references: [pathId, courseId], onDelete: Cascade)
+
+  @@id([pathId, fromCourseId, toCourseId])
+  @@index([pathId, toCourseId])
+  @@map("roadmap_edges")
 }
 
 model LearningPathCourse {
   pathId   String @map("path_id") @db.Uuid
   courseId String @map("course_id") @db.Uuid
   position Int
+  /// Position du nœud dans la roadmap interactive (FR-LRN-5) ; NULL = disposition automatique.
+  x        Int?
+  y        Int?
 
-  path   LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
-  course Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  path     LearningPath  @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  course   Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  outgoing RoadmapEdge[] @relation("RoadmapEdgeFrom")
+  incoming RoadmapEdge[] @relation("RoadmapEdgeTo")
 
   @@id([pathId, courseId])
   @@unique([pathId, position])
@@ -598,11 +650,12 @@ model MediaAsset {
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  owner      User?            @relation("MediaOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  renditions VideoRendition[]
-  chapters   VideoChapter[]
-  subtitles  VideoSubtitle[]
-  jobs       ProcessingJob[]
+  owner       User?            @relation("MediaOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  renditions  VideoRendition[]
+  chapters    VideoChapter[]
+  subtitles   VideoSubtitle[]
+  jobs        ProcessingJob[]
+  submissions Submission[]
 
   @@index([ownerId, createdAt])
   @@index([status])
@@ -667,4 +720,648 @@ model ProcessingJob {
 
   @@index([assetId])
   @@map("processing_jobs")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Phase 5 — Apprentissage (FR-LRN, FR-SRCH). Les leçons sont identifiées par leur id dans l'instantané publié.
+// ---------------------------------------------------------------------------------------------------------------
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  WITHDRAWN
+}
+
+enum EnrollmentSource {
+  /// Inscription libre (cours PUBLIC ou UNLISTED).
+  SELF
+  /// Accès accordé par le propriétaire du cours ou un publieur (cours RESTRICTED ou PRIVATE).
+  GRANTED
+}
+
+enum LessonProgressStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+model Enrollment {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  courseId       String           @map("course_id") @db.Uuid
+  status         EnrollmentStatus @default(ACTIVE)
+  source         EnrollmentSource @default(SELF)
+  grantedById    String?          @map("granted_by_id") @db.Uuid
+  enrolledAt     DateTime         @default(now()) @map("enrolled_at") @db.Timestamptz(3)
+  completedAt    DateTime?        @map("completed_at") @db.Timestamptz(3)
+  lastActivityAt DateTime         @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  /// Dernière leçon ouverte (id de leçon de l'instantané publié) : bouton « Reprendre ».
+  lastLessonId   String?          @map("last_lesson_id") @db.Uuid
+
+  user      User             @relation("EnrollmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  course    Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  grantedBy User?            @relation("EnrollmentGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+  progress  LessonProgress[]
+
+  @@unique([userId, courseId])
+  @@index([userId, lastActivityAt(sort: Desc)])
+  @@index([courseId])
+  @@map("enrollments")
+}
+
+model LessonProgress {
+  id           String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enrollmentId String               @map("enrollment_id") @db.Uuid
+  lessonId     String               @map("lesson_id") @db.Uuid
+  status       LessonProgressStatus @default(IN_PROGRESS)
+  /// Part de la leçon lue (0–100, maximum atteint).
+  readPercent  Int                  @default(0) @map("read_percent")
+  /// Position de lecture vidéo en secondes (reprise, US-LRN-01).
+  videoSeconds Int                  @default(0) @map("video_seconds")
+  completedAt  DateTime?            @map("completed_at") @db.Timestamptz(3)
+  updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, lessonId])
+  @@map("lesson_progress")
+}
+
+/// Note privée : visible uniquement par son auteur (jamais par les formateurs ni les administrateurs via l'API).
+model Note {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  courseId     String   @map("course_id") @db.Uuid
+  lessonId     String?  @map("lesson_id") @db.Uuid
+  /// Section de la leçon (id de bloc) à laquelle la note se rattache.
+  blockId      String?  @map("block_id") @db.VarChar(40)
+  videoSeconds Int?     @map("video_seconds")
+  body         String   @db.VarChar(5000)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, courseId, createdAt])
+  @@map("notes")
+}
+
+model Collection {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @db.VarChar(80)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookmarks Bookmark[]
+
+  @@unique([userId, name])
+  @@map("collections")
+}
+
+/// Favori sur un cours (`lessonKey` vide) ou une leçon (`lessonKey` = id de leçon), rangé ou non en collection.
+model Bookmark {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  courseId     String   @map("course_id") @db.Uuid
+  lessonKey    String   @default("") @map("lesson_key") @db.VarChar(36)
+  collectionId String?  @map("collection_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course     Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  collection Collection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, courseId, lessonKey])
+  @@index([collectionId])
+  @@map("bookmarks")
+}
+
+enum SearchDocumentKind {
+  COURSE
+  LESSON
+}
+
+/// Index de recherche (FR-SRCH-1, ADR-0008), alimenté à chaque publication (y compris programmée).
+/// Colonne `search` (tsvector générée) et index trigramme ajoutés en SQL dans la migration.
+model SearchDocument {
+  id            String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Publication indexée : seuls les documents de la dernière publication en ligne sont servis.
+  publicationId String                   @map("publication_id") @db.Uuid
+  courseId      String                   @map("course_id") @db.Uuid
+  kind          SearchDocumentKind
+  lessonId      String?                  @map("lesson_id") @db.Uuid
+  slug          String                   @db.VarChar(80)
+  title         String                   @db.VarChar(160)
+  body          String
+  language      String                   @db.VarChar(10)
+  /// tsvector calculé par trigger (lecture seule, voir la migration phase5_learning).
+  search        Unsupported("tsvector")?
+  updatedAt     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  publication CoursePublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+  @@index([publicationId])
+  @@index([search], map: "search_documents_search_idx", type: Gin)
+  @@index([title(ops: raw("gin_trgm_ops"))], map: "search_documents_title_trgm_idx", type: Gin)
+  @@map("search_documents")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Phase 6 — Évaluation et mémorisation (FR-ASM, FR-PRJ, FR-RET, FR-CERT ; ADR-0012)
+// ---------------------------------------------------------------------------------------------------------------
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SHORT_ANSWER
+  OPEN
+  FILL_BLANKS
+  MATCHING
+  ORDERING
+  NUMERIC
+  CODE
+  CASE_STUDY
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum RevealPolicy {
+  AFTER_SUBMIT
+  AFTER_PASS_OR_LAST_ATTEMPT
+  NEVER
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  PENDING_REVIEW
+  GRADED
+}
+
+/// Banque de questions d'un cours. `spec` contient la clé de correction : jamais envoyée à un apprenant.
+model Question {
+  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId    String             @map("course_id") @db.Uuid
+  type        QuestionType
+  difficulty  QuestionDifficulty @default(MEDIUM)
+  prompt      String             @db.VarChar(5000)
+  explanation String             @default("") @db.VarChar(5000)
+  points      Int                @default(1)
+  /// Définition validée par `questionSpecSchema` (@itcamp/content).
+  spec        Json
+  /// Leçon à revoir en cas d'erreur (recommandations de révision).
+  lessonId    String?            @map("lesson_id") @db.Uuid
+  createdById String?            @map("created_by_id") @db.Uuid
+  archivedAt  DateTime?          @map("archived_at") @db.Timestamptz(3)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  course    Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdBy User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  quizzes   QuizQuestion[]
+
+  @@index([courseId, createdAt])
+  @@map("questions")
+}
+
+model Quiz {
+  id                     String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId               String       @map("course_id") @db.Uuid
+  title                  String       @db.VarChar(160)
+  description            String       @default("") @db.VarChar(5000)
+  timeLimitMinutes       Int?         @map("time_limit_minutes")
+  maxAttempts            Int?         @map("max_attempts")
+  shuffleQuestions       Boolean      @default(false) @map("shuffle_questions")
+  shuffleOptions         Boolean      @default(false) @map("shuffle_options")
+  passPercent            Int          @default(70) @map("pass_percent")
+  revealPolicy           RevealPolicy @default(AFTER_SUBMIT) @map("reveal_policy")
+  requiredForCertificate Boolean      @default(false) @map("required_for_certificate")
+  isPublished            Boolean      @default(false) @map("is_published")
+  createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  course    Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@index([courseId])
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  quizId     String @map("quiz_id") @db.Uuid
+  questionId String @map("question_id") @db.Uuid
+  position   Int
+
+  quiz     Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  /// Une question utilisée par un quiz ne peut pas être supprimée (archivage à la place).
+  question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([quizId, questionId])
+  @@index([questionId])
+  @@map("quiz_questions")
+}
+
+/// Tentative : `snapshot` fige les questions présentées (ordre, options, clé de correction) au démarrage.
+model QuizAttempt {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quizId      String        @map("quiz_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  number      Int
+  status      AttemptStatus @default(IN_PROGRESS)
+  snapshot    Json
+  startedAt   DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  deadlineAt  DateTime?     @map("deadline_at") @db.Timestamptz(3)
+  submittedAt DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  gradedAt    DateTime?     @map("graded_at") @db.Timestamptz(3)
+  score       Float?
+  maxScore    Float         @map("max_score")
+  percent     Float?
+  passed      Boolean?
+
+  quiz      Quiz           @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  responses QuizResponse[]
+
+  @@unique([quizId, userId, number])
+  @@index([userId, startedAt(sort: Desc)])
+  @@index([quizId, status])
+  @@map("quiz_attempts")
+}
+
+model QuizResponse {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  attemptId    String    @map("attempt_id") @db.Uuid
+  /// Identifiant de la question dans l'instantané de la tentative.
+  itemKey      String    @map("item_key") @db.VarChar(40)
+  answer       Json?
+  /// Part des points obtenue automatiquement (0–1) ; null pour une question à corriger.
+  autoFraction Float?    @map("auto_fraction")
+  points       Float?
+  feedback     String?   @db.VarChar(5000)
+  gradedById   String?   @map("graded_by_id") @db.Uuid
+  gradedAt     DateTime? @map("graded_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  attempt  QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  gradedBy User?       @relation("ResponseGrader", fields: [gradedById], references: [id], onDelete: SetNull)
+
+  @@unique([attemptId, itemKey])
+  @@map("quiz_responses")
+}
+
+enum AssignmentKind {
+  GUIDED_EXERCISE
+  EXERCISE
+  LAB
+  MODULE_PROJECT
+  PATH_PROJECT
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  CHANGES_REQUESTED
+  ACCEPTED
+}
+
+enum ReviewDecision {
+  ACCEPTED
+  CHANGES_REQUESTED
+}
+
+/// Exercices, travaux pratiques et projets (FR-PRJ-1) ; le code soumis n'est jamais exécuté (ADR-0007).
+model Assignment {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId     String         @map("course_id") @db.Uuid
+  title        String         @db.VarChar(160)
+  instructions String         @db.VarChar(20000)
+  kind         AssignmentKind @default(EXERCISE)
+  allowFile    Boolean        @default(true) @map("allow_file")
+  allowLink    Boolean        @default(true) @map("allow_link")
+  /// Grille d'évaluation validée par `rubricSchema` (@itcamp/content).
+  rubric       Json
+  passPercent  Int            @default(50) @map("pass_percent")
+  dueAt        DateTime?      @map("due_at") @db.Timestamptz(3)
+  isPublished  Boolean        @default(false) @map("is_published")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@index([courseId])
+  @@map("assignments")
+}
+
+model Submission {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assignmentId String           @map("assignment_id") @db.Uuid
+  userId       String           @map("user_id") @db.Uuid
+  number       Int
+  githubUrl    String?          @map("github_url") @db.VarChar(300)
+  /// Fichier PDF passé par l'analyse antivirus de la médiathèque.
+  mediaId      String?          @map("media_id") @db.Uuid
+  comment      String           @default("") @db.VarChar(2000)
+  status       SubmissionStatus @default(SUBMITTED)
+  submittedAt  DateTime         @default(now()) @map("submitted_at") @db.Timestamptz(3)
+
+  assignment Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media      MediaAsset?        @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  reviews    SubmissionReview[]
+
+  @@unique([assignmentId, userId, number])
+  @@index([assignmentId, status])
+  @@index([userId, submittedAt(sort: Desc)])
+  @@map("submissions")
+}
+
+/// Historique des corrections : une ligne par correction, jamais modifiée (trigger).
+model SubmissionReview {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId String         @map("submission_id") @db.Uuid
+  reviewerId   String?        @map("reviewer_id") @db.Uuid
+  decision     ReviewDecision
+  scores       Json
+  total        Int
+  maxTotal     Int            @map("max_total")
+  feedback     String         @db.VarChar(10000)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  reviewer   User?      @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([submissionId, createdAt])
+  @@map("submission_reviews")
+}
+
+enum CardState {
+  NEW
+  LEARNING
+  REVIEW
+  RELEARNING
+}
+
+model FlashcardDeck {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String   @map("owner_id") @db.Uuid
+  courseId    String?  @map("course_id") @db.Uuid
+  name        String   @db.VarChar(80)
+  description String   @default("") @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner  User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  course Course?     @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  cards  Flashcard[]
+
+  @@unique([ownerId, name])
+  @@map("flashcard_decks")
+}
+
+/// Carte et état FSRS (ts-fsrs) : stabilité, difficulté, échéance.
+model Flashcard {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  deckId        String    @map("deck_id") @db.Uuid
+  ownerId       String    @map("owner_id") @db.Uuid
+  front         String    @db.VarChar(2000)
+  back          String    @db.VarChar(5000)
+  state         CardState @default(NEW)
+  due           DateTime  @default(now()) @db.Timestamptz(3)
+  stability     Float     @default(0)
+  difficulty    Float     @default(0)
+  elapsedDays   Int       @default(0) @map("elapsed_days")
+  scheduledDays Int       @default(0) @map("scheduled_days")
+  learningSteps Int       @default(0) @map("learning_steps")
+  reps          Int       @default(0)
+  lapses        Int       @default(0)
+  lastReview    DateTime? @map("last_review") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  deck    FlashcardDeck     @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  owner   User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  reviews FlashcardReview[]
+
+  @@index([ownerId, due])
+  @@index([deckId, due])
+  @@map("flashcards")
+}
+
+/// Historique des révisions (statistiques de mémorisation) : ajout seul par l'API.
+model FlashcardReview {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cardId        String    @map("card_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  /// 1 = à revoir, 2 = difficile, 3 = correct, 4 = facile (FSRS).
+  rating        Int
+  /// État de la carte avant la révision.
+  state         CardState
+  scheduledDays Int       @map("scheduled_days")
+  stability     Float
+  difficulty    Float
+  reviewedAt    DateTime  @default(now()) @map("reviewed_at") @db.Timestamptz(3)
+
+  card Flashcard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, reviewedAt(sort: Desc)])
+  @@index([cardId])
+  @@map("flashcard_reviews")
+}
+
+/// Conditions d'obtention du certificat d'un cours (FR-CERT-1).
+model CertificateSetting {
+  courseId    String   @id @map("course_id") @db.Uuid
+  enabled     Boolean  @default(false)
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  updatedBy User?  @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("certificate_settings")
+}
+
+/// Certificat interne (non accrédité). `publicCode` : 128 bits aléatoires, base32.
+model Certificate {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  publicCode  String   @unique @map("public_code") @db.VarChar(32)
+  userId      String   @map("user_id") @db.Uuid
+  courseId    String   @map("course_id") @db.Uuid
+  holderName  String   @map("holder_name") @db.VarChar(120)
+  courseTitle String   @map("course_title") @db.VarChar(160)
+  issuedAt    DateTime @default(now()) @map("issued_at") @db.Timestamptz(3)
+
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course     Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  revocation CertificateRevocation?
+
+  @@unique([userId, courseId])
+  @@map("certificates")
+}
+
+model CertificateRevocation {
+  certificateId String   @id @map("certificate_id") @db.Uuid
+  revokedById   String?  @map("revoked_by_id") @db.Uuid
+  reason        String   @db.VarChar(500)
+  revokedAt     DateTime @default(now()) @map("revoked_at") @db.Timestamptz(3)
+
+  certificate Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  revokedBy   User?       @relation(fields: [revokedById], references: [id], onDelete: SetNull)
+
+  @@map("certificate_revocations")
+}
+
+// --- Phase 7 : assistant IA (ADR-0013) ----------------------------------------------------------------------------
+
+/// Passage d'une leçon publiée, indexé pour la recherche sémantique. Les droits ne sont pas copiés ici : ils sont
+/// vérifiés à chaque requête sur le cours et l'inscription.
+model AiChunk {
+  id             String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  publicationId  String                 @map("publication_id") @db.Uuid
+  courseId       String                 @map("course_id") @db.Uuid
+  lessonId       String                 @map("lesson_id") @db.Uuid
+  position       Int
+  heading        String?                @db.VarChar(200)
+  blockId        String?                @map("block_id") @db.VarChar(40)
+  text           String
+  contentHash    String                 @map("content_hash") @db.Char(64)
+  /// 768 dimensions (CHECK) ; NULL tant que le passage n'est pas indexé.
+  embedding      Unsupported("vector")?
+  embeddingModel String?                @map("embedding_model") @db.VarChar(120)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  publication CoursePublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@unique([publicationId, lessonId, position])
+  @@index([courseId])
+  @@map("ai_chunks")
+}
+
+model AiConversation {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  title       String   @db.VarChar(160)
+  /// Portée facultative (slugs revérifiés à chaque question).
+  courseSlug  String?  @map("course_slug") @db.VarChar(80)
+  lessonSlug  String?  @map("lesson_slug") @db.VarChar(80)
+  courseTitle String?  @map("course_title") @db.VarChar(160)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AiMessage[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("ai_conversations")
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+}
+
+enum AiMode {
+  ASK
+  SUMMARY
+  EXERCISES
+  EXPLAIN_ERROR
+  REVISION_PLAN
+}
+
+model AiMessage {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String        @map("conversation_id") @db.Uuid
+  position       Int
+  role           AiMessageRole
+  mode           AiMode
+  content        String
+  /// Sources citées : [{ ref, courseSlug, courseTitle, lessonSlug, lessonTitle, heading, blockId }].
+  sources        Json          @default("[]")
+  /// Faux : aucune information suffisante dans les cours accessibles.
+  sufficient     Boolean       @default(true)
+  /// Vrai : contenu trop long, seul le début a été transmis au modèle.
+  partial        Boolean       @default(false)
+  model          String?       @db.VarChar(120)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, position])
+  @@map("ai_messages")
+}
+
+enum AiDraftKind {
+  QUESTION
+  FLASHCARD
+}
+
+enum AiDraftStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+/// Brouillon généré : n'entre dans la banque de questions ou un deck qu'après une décision humaine (FR-AI-2).
+model AiDraft {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String        @map("owner_id") @db.Uuid
+  courseId    String        @map("course_id") @db.Uuid
+  lessonId    String        @map("lesson_id") @db.Uuid
+  lessonTitle String        @map("lesson_title") @db.VarChar(160)
+  kind        AiDraftKind
+  payload     Json
+  status      AiDraftStatus @default(PENDING)
+  model       String        @db.VarChar(120)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt   DateTime?     @map("decided_at") @db.Timestamptz(3)
+
+  owner  User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, kind, status, createdAt])
+  @@index([courseId])
+  @@map("ai_drafts")
+}
+
+enum AiOperation {
+  CHAT
+  GENERATE
+  EMBED
+}
+
+enum AiUsageStatus {
+  RESERVED
+  DONE
+  FAILED
+}
+
+/// Consommation : sert aux quotas par utilisateur et au budget mensuel. Aucun texte n'y est conservé.
+model AiUsageRecord {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// NULL pour l'indexation des cours, ou si le compte est supprimé.
+  userId       String?       @map("user_id") @db.Uuid
+  operation    AiOperation
+  status       AiUsageStatus @default(RESERVED)
+  provider     String        @db.VarChar(40)
+  model        String        @db.VarChar(120)
+  /// Estimation réservée avant l'appel, remplacée par la consommation réelle.
+  tokens       Int
+  inputTokens  Int           @default(0) @map("input_tokens")
+  outputTokens Int           @default(0) @map("output_tokens")
+  durationMs   Int?          @map("duration_ms")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("ai_usage_records")
 }

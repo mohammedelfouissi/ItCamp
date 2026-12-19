@@ -1,0 +1,60 @@
+# Alertes ItCamp. Chaque alerte renvoie à une action du guide docs/operations/RUNBOOK.md.
+# Testées par alerts.test.yml (promtool test rules).
+groups:
+  - name: itcamp
+    rules:
+      - alert: ServiceInjoignable
+        expr: up{job=~"api|worker"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $labels.job }} ne répond plus depuis 2 minutes'
+          runbook: RUNBOOK.md#service-injoignable
+
+      - alert: ErreursServeur
+        # NFR-3 : moins de 0,5 % de réponses 5xx. Les pannes du fournisseur d'IA ont leur propre alerte.
+        expr: |
+          sum(rate(itcamp_http_request_duration_seconds_count{status=~"5..",route!~".*/ai/.*"}[5m]))
+            / sum(rate(itcamp_http_request_duration_seconds_count[5m])) > 0.005
+          and sum(rate(itcamp_http_request_duration_seconds_count[5m])) > 0.2
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Plus de 0,5 % de réponses 5xx depuis 5 minutes'
+          runbook: RUNBOOK.md#erreurs-serveur
+
+      - alert: LecturesLentes
+        # NFR-2 : p95 des lectures ≤ 200 ms.
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(itcamp_http_request_duration_seconds_bucket{method="GET",route!~".*/ai/.*"}[10m]))) > 0.2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'p95 des lectures au-dessus de 200 ms depuis 10 minutes'
+          runbook: RUNBOOK.md#lenteurs
+
+      - alert: AssistantIndisponible
+        expr: |
+          sum(rate(itcamp_http_request_duration_seconds_count{status="503",route=~".*/ai/.*"}[15m]))
+            / sum(rate(itcamp_http_request_duration_seconds_count{route=~".*/ai/.*"}[15m])) > 0.5
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Plus de la moitié des demandes à l'assistant échouent"
+          runbook: RUNBOOK.md#assistant-indisponible
+
+      - alert: FileEnRetard
+        expr: sum by (queue) (itcamp_queue_jobs{state="waiting"}) > 20
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'File {{ $labels.queue }} : plus de 20 tâches en attente depuis 15 minutes'
+          runbook: RUNBOOK.md#file-en-retard
+
+      - alert: TachesEnEchec
+        expr: sum by (queue) (increase(itcamp_jobs_total{result="failed"}[30m])) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: 'File {{ $labels.queue }} : plus de 5 échecs en 30 minutes'
+          runbook: RUNBOOK.md#file-en-retard

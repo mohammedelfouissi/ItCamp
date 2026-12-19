@@ -1,0 +1,59 @@
+# promtool test rules alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="worker"}'
+        values: '1x5 0x10'
+      - series: 'itcamp_http_request_duration_seconds_count{method="GET",route="/api/v1/x",status="200"}'
+        values: '0+100x30'
+      - series: 'itcamp_http_request_duration_seconds_count{method="GET",route="/api/v1/x",status="500"}'
+        values: '0+2x30'
+      - series: 'itcamp_queue_jobs{queue="media",state="waiting"}'
+        values: '30x30'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ServiceInjoignable
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ServiceInjoignable
+        exp_alerts:
+          - exp_labels: { severity: critical, job: worker }
+            exp_annotations:
+              summary: 'worker ne répond plus depuis 2 minutes'
+              runbook: RUNBOOK.md#service-injoignable
+      - eval_time: 15m
+        alertname: ErreursServeur
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: 'Plus de 0,5 % de réponses 5xx depuis 5 minutes'
+              runbook: RUNBOOK.md#erreurs-serveur
+      - eval_time: 20m
+        alertname: FileEnRetard
+        exp_alerts:
+          - exp_labels: { severity: warning, queue: media }
+            exp_annotations:
+              summary: 'File media : plus de 20 tâches en attente depuis 15 minutes'
+              runbook: RUNBOOK.md#file-en-retard
+
+  # Trafic sain : aucune alerte. Les 503 de l'assistant ne comptent pas comme panne de la plateforme.
+  - interval: 1m
+    input_series:
+      - series: 'itcamp_http_request_duration_seconds_count{method="GET",route="/api/v1/x",status="200"}'
+        values: '0+1000x40'
+      - series: 'itcamp_http_request_duration_seconds_count{method="POST",route="/api/v1/ai/ask",status="503"}'
+        values: '0+20x40'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: ErreursServeur
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: AssistantIndisponible
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Plus de la moitié des demandes à l'assistant échouent"
+              runbook: RUNBOOK.md#assistant-indisponible

@@ -1,9 +1,13 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { CourseActivities } from '@/components/assessment/course-activities';
 import { formatDuration } from '@/components/catalog/course-card';
 import { InlineText } from '@/components/content/inline-text';
+import { BookmarkButton } from '@/components/learning/bookmark-button';
+import { EnrollPanel } from '@/components/learning/enroll-panel';
 import { Link } from '@/i18n/navigation';
 import type { CatalogCourse } from '@/lib/catalog-types';
+import type { CourseProgress } from '@/lib/learning';
 import { resolveLocale } from '@/lib/page-helpers';
 import { getSession, serverApiJson } from '@/lib/server-api';
 
@@ -19,18 +23,25 @@ export default async function CoursePage({
   await resolveLocale(params);
   const { slug } = await params;
   if (!SLUG.test(slug)) notFound();
-  const [result, session, t] = await Promise.all([
+  const [result, session, t, tLearning] = await Promise.all([
     serverApiJson<CatalogCourse>(`/catalog/courses/${slug}`),
     getSession(),
     getTranslations('Catalog'),
+    getTranslations('Learning'),
   ]);
   if (!result.ok) {
     if (result.status === 404) notFound();
     throw new Error('catalog_unavailable');
   }
-  const { course, modules } = result.data;
+  const { course, modules, viewer, visibility } = result.data;
   const firstLesson = modules.flatMap((m) => m.lessons)[0];
-  const signedIn = session.status === 'authenticated';
+  const signedIn = session.status === 'authenticated' && viewer !== null;
+  const canRead = viewer?.canRead === true;
+  const enrolled = viewer?.enrollment === 'ACTIVE' || viewer?.enrollment === 'COMPLETED';
+  const progressResult = enrolled
+    ? await serverApiJson<CourseProgress>(`/learning/courses/${slug}/progress`)
+    : null;
+  const progress = progressResult?.ok ? progressResult.data : null;
 
   return (
     <main id="main" className="mx-auto max-w-4xl space-y-8 px-4 py-12 sm:px-6">
@@ -74,15 +85,36 @@ export default async function CoursePage({
             ))}
           </ul>
         ) : null}
-        {firstLesson ? (
+        {visibility === 'RESTRICTED' || visibility === 'PRIVATE' ? (
+          <p className="inline-block rounded-full border border-border px-3 py-1 text-xs">
+            {tLearning(`visibility.${visibility}`)}
+          </p>
+        ) : null}
+        {signedIn && viewer ? (
+          <div className="space-y-3">
+            <BookmarkButton courseSlug={course.slug} />
+            <EnrollPanel
+              courseSlug={course.slug}
+              canEnroll={viewer.canEnroll}
+              canRead={canRead}
+              progress={progress}
+              firstLessonSlug={firstLesson?.slug ?? null}
+              startLabel={t('start')}
+            />
+          </div>
+        ) : firstLesson ? (
           <Link
-            href={signedIn ? `/catalog/${course.slug}/${firstLesson.slug}` : '/login'}
+            href="/login"
             className="inline-block rounded-md bg-button px-4 py-2 font-semibold text-primary-foreground hover:bg-button-hover"
           >
-            {signedIn ? t('start') : t('loginToStart')}
+            {t('loginToStart')}
           </Link>
         ) : null}
       </header>
+
+      {signedIn && enrolled ? (
+        <CourseActivities courseSlug={course.slug} courseTitle={course.title} />
+      ) : null}
 
       {course.description ? (
         <section aria-labelledby="about" className="space-y-2">
@@ -138,16 +170,26 @@ export default async function CoursePage({
               <ol className="mt-2 space-y-1">
                 {mod.lessons.map((lesson) => (
                   <li key={lesson.slug} className="flex justify-between gap-4 text-sm">
-                    {signedIn ? (
-                      <Link
-                        href={`/catalog/${course.slug}/${lesson.slug}`}
-                        className="text-primary underline"
-                      >
-                        {lesson.title}
-                      </Link>
-                    ) : (
-                      <span>{lesson.title}</span>
-                    )}
+                    <span className="flex items-center gap-2">
+                      {progress?.lessons[lesson.slug]?.status === 'COMPLETED' ? (
+                        <>
+                          <span aria-hidden="true" className="text-success-text">
+                            ✓
+                          </span>
+                          <span className="sr-only">{tLearning('lessonCompleted')}</span>
+                        </>
+                      ) : null}
+                      {signedIn && canRead ? (
+                        <Link
+                          href={`/catalog/${course.slug}/${lesson.slug}`}
+                          className="text-primary underline"
+                        >
+                          {lesson.title}
+                        </Link>
+                      ) : (
+                        <span>{lesson.title}</span>
+                      )}
+                    </span>
                     {lesson.estimatedMinutes > 0 ? (
                       <span className="shrink-0 text-muted">
                         {t('minutes', { m: lesson.estimatedMinutes })}

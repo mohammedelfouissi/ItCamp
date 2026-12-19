@@ -138,11 +138,12 @@ export class MfaService {
     lastUsedStep: bigint | null,
   ): Promise<bigint | null> {
     const secret = decryptSecret(secretEncrypted, this.key);
-    // Tolérance d'un pas (30 s) dans le passé uniquement, conformément à la RFC 6238 §5.2.
+    // Un pas (30 s) dans le passé pour le délai de saisie (RFC 6238 §5.2) ; 5 s d'avance pour un téléphone dont
+    // l'horloge précède à peine celle du serveur, sinon son code est refusé à chaque changement de pas.
     const result = await verify({
       secret,
       token,
-      epochTolerance: [30, 0],
+      epochTolerance: [30, 5],
       ...(lastUsedStep !== null ? { afterTimeStep: Number(lastUsedStep) } : {}),
     });
     // Le type d'union d'otplib couvre aussi HOTP ; en TOTP, timeStep est toujours présent.

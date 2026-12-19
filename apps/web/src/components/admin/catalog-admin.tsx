@@ -6,6 +6,7 @@ import { type FormEvent, useState } from 'react';
 import { Alert, Button, Field, useErrorMessage } from '@/components/ui/form';
 import type { AuthoringCourseRow, Taxonomy } from '@/lib/catalog-types';
 import { apiRequest, formText, type ApiResult } from '@/lib/client-api';
+import { RoadmapEditor, type RoadmapData } from './roadmap-editor';
 
 interface PathRow {
   id: string;
@@ -15,6 +16,7 @@ interface PathRow {
   domainId: string | null;
   isPublished: boolean;
   courseIds: string[];
+  roadmap: RoadmapData;
 }
 
 type Kind = 'domains' | 'categories' | 'tags';
@@ -136,7 +138,11 @@ export function CatalogAdmin({
                 </li>
               ))}
             </ul>
-            <form onSubmit={create(kind)} className="space-y-2 border-t border-border pt-3">
+            <form
+              method="post"
+              onSubmit={create(kind)}
+              className="space-y-2 border-t border-border pt-3"
+            >
               <Field
                 label={t('name')}
                 name="name"
@@ -276,7 +282,7 @@ export function CatalogAdmin({
                     onChange={(e) =>
                       e.target.value && setCourses([...path.courseIds, e.target.value])
                     }
-                    className="mt-1 block rounded-md border border-border bg-bg px-3 py-2 text-sm"
+                    className="mt-1 block max-w-full rounded-md border border-border bg-bg px-3 py-2 text-sm"
                   >
                     <option value="">—</option>
                     {courses
@@ -288,11 +294,23 @@ export function CatalogAdmin({
                       ))}
                   </select>
                 </label>
+                <details className="rounded-md border border-border p-2">
+                  <summary className="cursor-pointer text-sm font-medium">{t('roadmap')}</summary>
+                  <div className="pt-3">
+                    <RoadmapEditor
+                      key={`${path.courseIds.join(',')}|${path.roadmap.edges.length}`}
+                      pathId={path.id}
+                      roadmap={path.roadmap}
+                      onSaved={reload}
+                    />
+                  </div>
+                </details>
               </li>
             );
           })}
         </ul>
         <form
+          method="post"
           className="grid gap-2 border-t border-border pt-3 md:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();

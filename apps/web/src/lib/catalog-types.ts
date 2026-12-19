@@ -19,10 +19,11 @@ export interface CatalogCourseCard {
   author: { displayName: string } | null;
   lessonCount: number;
   publishedAt: string;
+  visibility: CourseVisibility;
 }
 
 export interface CatalogCourse {
-  course: Omit<CatalogCourseCard, 'lessonCount' | 'publishedAt'> & {
+  course: Omit<CatalogCourseCard, 'lessonCount' | 'publishedAt' | 'visibility'> & {
     description: string;
     objectives: string[];
     prerequisites: string[];
@@ -34,17 +35,21 @@ export interface CatalogCourse {
     lessons: { slug: string; title: string; estimatedMinutes: number }[];
   }[];
   publishedAt: string;
+  visibility: CourseVisibility;
+  viewer: { enrollment: string | null; canEnroll: boolean; canRead: boolean } | null;
 }
 
 export interface CatalogLesson {
   course: { slug: string; title: string };
   moduleTitle: string;
+  id: string;
   slug: string;
   title: string;
   estimatedMinutes: number;
   content: ContentBlock[];
   previous: { slug: string; title: string } | null;
   next: { slug: string; title: string } | null;
+  enrolled: boolean;
 }
 
 export interface Taxonomy {
@@ -68,14 +73,23 @@ export interface PathSummary {
   courseCount: number;
 }
 
+export interface PathCourseNode {
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  level: CourseLevel;
+  estimatedMinutes: number;
+  lessonCount: number;
+  /** Position dans la roadmap ; null = disposition automatique. */
+  position: { x: number; y: number } | null;
+  progress: { status: string; percent: number } | null;
+  prerequisites: string[];
+}
+
+/** Parcours : cours dans l'ordre topologique (vue linéaire accessible) et dépendances (roadmap). */
 export interface PathDetail extends Omit<PathSummary, 'courseCount'> {
-  courses: {
-    slug: string;
-    title: string;
-    subtitle: string | null;
-    level: CourseLevel;
-    estimatedMinutes: number;
-  }[];
+  courses: PathCourseNode[];
+  edges: { from: string; to: string }[];
 }
 
 export interface AuthoringCourseRow {

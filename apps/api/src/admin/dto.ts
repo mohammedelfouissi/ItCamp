@@ -9,6 +9,12 @@ export class AssignRoleDto {
   role!: RoleKey;
 }
 
+export class UserStatusDto {
+  @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED'] })
+  @IsIn(['ACTIVE', 'SUSPENDED'])
+  status!: 'ACTIVE' | 'SUSPENDED';
+}
+
 export class RoleParamDto {
   @ApiProperty({ enum: ALL_ROLES })
   @IsIn(ALL_ROLES)

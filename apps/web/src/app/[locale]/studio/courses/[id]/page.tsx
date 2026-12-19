@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { AssessmentStudio } from '@/components/studio/assessment/assessment-studio';
 import { CourseEditor } from '@/components/studio/course-editor';
 import type { AuthoringCourse, Taxonomy } from '@/lib/catalog-types';
 import { requireUser, resolveLocale } from '@/lib/page-helpers';
@@ -32,6 +33,14 @@ export default async function StudioCoursePage({
         initial={course.data}
         taxonomy={taxonomy.ok ? taxonomy.data : { domains: [], categories: [], tags: [] }}
       />
+      {course.data.canEdit ? (
+        <AssessmentStudio
+          courseId={course.data.id}
+          lessons={course.data.modules.flatMap((m) =>
+            m.lessons.map((l) => ({ id: l.id, title: l.title })),
+          )}
+        />
+      ) : null}
     </main>
   );
 }

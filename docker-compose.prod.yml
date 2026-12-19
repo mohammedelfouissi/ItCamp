@@ -1,0 +1,65 @@
+# Réglages de production, à superposer (docs/operations/PRODUCTION.md) :
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Un seul service est joignable de l'extérieur : `edge` (HTTPS). Aucun déploiement n'est fait par ce dépôt.
+
+x-api-production: &api-production
+  NODE_ENV: production
+  # Courriels : fournisseur réel, choisi avant la mise en ligne.
+  SMTP_HOST: ${SMTP_HOST:?SMTP_HOST requis}
+  SMTP_PORT: ${SMTP_PORT:?SMTP_PORT requis}
+  SMTP_SECURE: ${SMTP_SECURE:-false}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  MAIL_FROM: ${MAIL_FROM:?MAIL_FROM requis}
+  WEB_BASE_URL: https://${ITCAMP_DOMAIN:?ITCAMP_DOMAIN requis}
+  API_CORS_ORIGINS: https://${ITCAMP_DOMAIN}
+  S3_PUBLIC_ENDPOINT: https://${ITCAMP_MEDIA_DOMAIN:?ITCAMP_MEDIA_DOMAIN requis}
+  TRUST_PROXY: 'true'
+  COOKIE_SECURE: 'true'
+  MFA_REQUIRED_FOR_PRIVILEGED: 'true'
+
+services:
+  edge:
+    image: nginxinc/nginx-unprivileged:1.31.7-alpine
+    environment:
+      ITCAMP_DOMAIN: ${ITCAMP_DOMAIN}
+      ITCAMP_MEDIA_DOMAIN: ${ITCAMP_MEDIA_DOMAIN}
+      # Seules ces variables sont remplacées : celles de nginx ($host, $args…) restent intactes.
+      NGINX_ENVSUBST_FILTER: ^ITCAMP_
+    ports: ['${HTTP_PORT:-80}:8080', '${HTTPS_PORT:-443}:8443']
+    volumes:
+      - ./infrastructure/nginx/itcamp.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${TLS_CERT_DIR:?TLS_CERT_DIR requis}:/etc/nginx/certs:ro
+    depends_on:
+      web: { condition: service_started }
+    networks: [frontend, media]
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    restart: unless-stopped
+    deploy:
+      resources: { limits: { cpus: '0.5', memory: 128m } }
+
+  api:
+    environment: *api-production
+    ports: !reset []
+  worker:
+    environment: *api-production
+  web:
+    environment:
+      MEDIA_PUBLIC_ORIGIN: https://${ITCAMP_MEDIA_DOMAIN}
+    ports: !reset []
+  seaweedfs:
+    ports: !reset []
+    networks: [backend, media]
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  clamav:
+    ports: !reset []
+  ai-service:
+    ports: !reset []
+  mailpit: !reset null
+
+networks:
+  media:

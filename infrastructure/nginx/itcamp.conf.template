@@ -1,0 +1,72 @@
+# Point d'entrée HTTPS (ADR-0014) : seul service exposé sur Internet. Variables remplacées au démarrage de l'image
+# nginx : ITCAMP_DOMAIN (site) et ITCAMP_MEDIA_DOMAIN (URLs présignées du stockage objet).
+# Certificats attendus dans /etc/nginx/certs : fullchain.pem et privkey.pem, valables pour les deux domaines.
+
+map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+limit_req_zone $binary_remote_addr zone=general:10m rate=30r/s;
+
+server_tokens off;
+ssl_certificate /etc/nginx/certs/fullchain.pem;
+ssl_certificate_key /etc/nginx/certs/privkey.pem;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+ssl_session_cache shared:tls:10m;
+ssl_session_tickets off;
+
+server {
+  listen 8080 default_server;
+  return 301 https://${ITCAMP_DOMAIN}$request_uri;
+}
+
+# Nom d'hôte inconnu : connexion fermée.
+server {
+  listen 8443 ssl default_server;
+  server_name _;
+  return 444;
+}
+
+server {
+  listen 8443 ssl;
+  http2 on;
+  server_name ${ITCAMP_DOMAIN};
+
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  client_max_body_size 2m; # les médias partent directement vers le stockage objet
+  limit_req zone=general burst=100 nodelay;
+  limit_req_status 429;
+
+  location / {
+    proxy_pass http://web:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host ${ITCAMP_DOMAIN};
+    # Remplace toute valeur envoyée par le client : c'est ce qui rend les limites par IP fiables (TRUST_PROXY=true).
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host ${ITCAMP_DOMAIN};
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 125s; # assistant IA : 120 s au plus côté web
+  }
+}
+
+# Stockage objet : seules les URLs présignées (15 min au plus) donnent accès ; les buckets sont privés.
+server {
+  listen 8443 ssl;
+  http2 on;
+  server_name ${ITCAMP_MEDIA_DOMAIN};
+
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  client_max_body_size 2100m;
+  proxy_request_buffering off;
+  proxy_buffering off;
+
+  location / {
+    if ($args !~ "(^|&)X-Amz-Signature=") { return 403; }
+    proxy_pass http://seaweedfs:8333;
+    proxy_http_version 1.1;
+    # Le nom d'hôte fait partie de la signature.
+    proxy_set_header Host ${ITCAMP_MEDIA_DOMAIN};
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_read_timeout 300s;
+  }
+}

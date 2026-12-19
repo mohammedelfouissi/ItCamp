@@ -109,6 +109,13 @@ describe('validateEnv', () => {
     ).toBe('itcamp-media');
   });
 
+  it('IA facultative, mais jeton interne obligatoire si elle est activée', () => {
+    expect(validateEnv({ ...base, AI_SERVICE_URL: '' }).AI_SERVICE_URL).toBeUndefined();
+    const ai = { ...base, AI_SERVICE_URL: 'http://localhost:8000' };
+    expect(() => validateEnv(ai)).toThrow(/AI_INTERNAL_TOKEN/);
+    expect(validateEnv({ ...ai, AI_INTERNAL_TOKEN: 'c'.repeat(40) }).AI_SERVICE_URL).toBeDefined();
+  });
+
   it('borne la validité des URLs présignées à 15 minutes', () => {
     expect(() => validateEnv({ ...base, S3_PRESIGN_SECONDS: '3600' })).toThrow(
       /S3_PRESIGN_SECONDS/,

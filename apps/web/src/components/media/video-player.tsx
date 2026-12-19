@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { apiRequest } from '@/lib/client-api';
 import { formatClock, type Playback } from '@/lib/media';
+import { useLessonContext } from '../learning/lesson-context';
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 const RESUME_KEY = (id: string) => `itcamp:resume:${id}`;
@@ -86,14 +87,24 @@ export function VideoPlayer({ mediaId, caption }: { mediaId: string; caption?: s
   }, [playback, t]);
 
   // Position mémorisée sur cet appareil (lue à la fin du chargement des métadonnées, hors effet).
+  // Apprenant inscrit : la position enregistrée sur le serveur (tous appareils) prime sur celle de cet appareil.
+  const lesson = useLessonContext();
   const onLoadedMetadata = useCallback(() => {
-    const saved = Number(localStorage.getItem(RESUME_KEY(mediaId)));
+    const server = lesson?.enrolled ? lesson.resumeVideoSeconds : 0;
+    const saved = server > 5 ? server : Number(localStorage.getItem(RESUME_KEY(mediaId)));
     if (Number.isFinite(saved) && saved > 5) setResumeAt(saved);
-  }, [mediaId]);
+  }, [mediaId, lesson]);
+
+  useEffect(() => {
+    if (!lesson) return;
+    return lesson.registerPlayer(() => videoRef.current?.currentTime ?? 0);
+  }, [lesson]);
+
   const onTimeUpdate = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
     setTime(video.currentTime);
+    if (lesson?.enrolled) lesson.reportVideo(video.currentTime);
     const duration = video.duration || 0;
     if (Math.floor(video.currentTime) % 5 === 0) {
       // Reprise : position mémorisée localement, oubliée près de la fin.
@@ -102,7 +113,7 @@ export function VideoPlayer({ mediaId, caption }: { mediaId: string; caption?: s
       else if (video.currentTime > 5)
         localStorage.setItem(RESUME_KEY(mediaId), String(Math.floor(video.currentTime)));
     }
-  }, [mediaId]);
+  }, [mediaId, lesson]);
 
   const seek = (seconds: number) => {
     const video = videoRef.current;

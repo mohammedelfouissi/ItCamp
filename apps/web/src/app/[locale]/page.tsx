@@ -1,6 +1,7 @@
 import { BookOpenCheck, Hammer, Repeat } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { use } from 'react';
+import { Link } from '@/i18n/navigation';
 import { StatusBadge } from '@/components/status-badge';
 import type { Locale } from '@/i18n/routing';
 import { fetchApiStatus } from '@/lib/api-status';
@@ -34,8 +35,13 @@ async function Home() {
           {t('headline')}
         </h1>
         <p className="mt-6 text-lg leading-relaxed text-muted">{t('intro')}</p>
-        <p className="mt-6 rounded-lg border border-border bg-surface p-4 text-sm">
-          {t('buildNotice')}
+        <p className="mt-6">
+          <Link
+            href="/catalog"
+            className="inline-flex min-h-11 items-center rounded-md bg-button px-5 font-medium text-primary-foreground hover:bg-button-hover"
+          >
+            {t('browse')}
+          </Link>
         </p>
       </section>
 

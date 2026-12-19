@@ -1,17 +1,161 @@
 # ItCamp — État du projet
 
-Dernière mise à jour : 2026-12-15. Ce fichier ne contient que des résultats
+Dernière mise à jour : 2026-12-19. Ce fichier ne contient que des résultats
 réellement observés ; rien n'est extrapolé.
 
 ## Phase actuelle
 
-**Phase 4 — Médias : TERMINÉE (2026-12-15)** sur la branche `feat/phase-4-media` (issue de `feat/phase-3-catalog`).
-**Travail en pause** à la demande de l'utilisateur après la Phase 4. Prochaine phase : Phase 5 (apprentissage).
+**Phase 8 — Industrialisation : développement terminé (2026-12-19)** sur `feat/phase-8-industrialization` (issue de
+`feat/phase-7-ai`). C'était la dernière phase. **Rien n'est déployé** : la mise en production demande l'accord de
+l'utilisateur et les décisions de [PRODUCTION.md](docs/operations/PRODUCTION.md).
 
-État des branches et PR (GitHub) :
-- PR #8 `feat/phase-2-identity` : CI verte, à fusionner par l'utilisateur.
-- PR #9 `feat/phase-3-catalog` : le job SAST (Semgrep) échouait ; corrigé par le commit d91fc33 (voir ci-dessous).
-- `feat/phase-4-media` : poussée, pas de PR (à ouvrir sur demande, après fusion des Phases 2 et 3).
+### Phase 8 — livré (ADR-0014)
+- Compte PostgreSQL restreint pour l'application, verrou sur le dernier super administrateur, suspension d'un compte.
+- Métriques, alertes, tableau de bord, traces ; sauvegarde chiffrée et restauration ; configuration HTTPS de production.
+- Tests de charge, ZAP, accessibilité de toutes les pages, vitesse des pages, couverture ; CI étendue.
+- Parcours de démonstration « Python Fundamentals » (`pnpm demo`) ; guides, rapports, réponse aux incidents, limitations.
+
+### Résultats mesurés Phase 8 (2026-12-19, Windows 10, Node 26.15.0)
+| Contrôle | Résultat |
+|---|---|
+| Format, lint, types, build, `pnpm audit` | réussis ; aucune vulnérabilité connue |
+| `pnpm test` | content 48, API 46, web 43 passés |
+| `pnpm --filter @itcamp/api test:e2e:cov` | 78 passés, 2 ignorés ; 81,65 % des lignes, au moins 81 % sur chaque module critique |
+| `pnpm --filter @itcamp/web test:e2e` (Chrome) | 17 sur 18 ; le dernier passe après correction |
+| Sauvegarde, restauration | 6 s et 9 s ; 3 s sur un serveur neuf ; fichier altéré ou mauvaise phrase refusés |
+| Charge | objectifs tenus à 100 utilisateurs, **pas à 500** ([PERFORMANCE](docs/reports/PERFORMANCE.md)) |
+| Vitesse de 7 pages | LCP 0,86 à 1,07 s, CLS 0, interaction 48 à 64 ms (laboratoire) |
+| ZAP | API connectée : 0 échec, 3 avertissements ; site : 0 échec, 9 avertissements ([SECURITY](docs/reports/SECURITY.md)) |
+| HTTPS de production, base neuve, en local | inscription, vérification, connexion, cookies `__Host-`, MFA exigée pour un administrateur |
+| Semgrep, Gitleaks | aucun secret ; 3 constats Semgrep (en-tête `Host` transmis par nginx) corrigés, relance à 0 sur nginx |
+| CI GitHub | commit `ec2f965` : tous les contrôles réussis (API, Chrome, Firefox, WebKit, Lighthouse, Semgrep, Gitleaks, service IA, 5 images Docker) |
+
+### Reste ouvert (Phase 8)
+- Objectif de 500 utilisateurs simultanés, à mesurer sur l'hébergement choisi.
+- P8-09 à P8-13 du [BACKLOG](BACKLOG.md) : lecteur d'écran, RPO d'une heure, destinataire des alertes, suppression de
+  compte par l'utilisateur, rotation de la clé MFA.
+
+### Phase 7 — assistant IA : terminée (2026-12-19) sur `feat/phase-7-ai`
+
+### Phase 7 — livré (ADR-0013)
+- Assistant limité aux cours accessibles, avec sources cliquables ; cinq modes, trois niveaux, FR/EN/AR.
+- Brouillons de questions (atelier) et de flashcards (révisions), ajoutés seulement après relecture.
+- Quotas par compte, budget mensuel, interrupteur et consommation dans l'administration, 503 propre en cas de panne.
+- Gemini par défaut ; Ollama en option (le poste de l'utilisateur n'est pas assez puissant).
+
+### Résultats mesurés Phase 7 (2026-12-19, Windows 10, Node 26.15.0)
+| Contrôle | Résultat |
+|---|---|
+| Service IA : ruff, mypy strict, pytest | OK ; 21 tests (fournisseurs simulés) |
+| `pnpm test` | content 48, API 38, web 43 tests passés |
+| `pnpm --filter @itcamp/api test:e2e` | 67 passés, 2 ignorés (FFmpeg absent sous Windows), dont 12 pour l'assistant (service IA simulé) |
+| `pnpm --filter @itcamp/web test:e2e` | 14/14 passés, dont le parcours assistant (service IA simulé), sans violation CSP ni axe |
+| Essai réel Gemini, service seul | 8 cas avec `gemini-3.5-flash-lite` : réponses sourcées FR et AR, hors sujet refusé, une injection directe et une indirecte sans effet, 3 questions et 3 flashcards valides ; 0,4 à 1,4 s |
+| Essai réel Gemini, à travers l'API | résumé, exercices, question sur tous les cours, quiz, flashcards : OK (0,4 à 2,5 s) ; hors sujet et cours restreint sans inscription : aucune réponse |
+| Recherche sémantique réelle (10 questions) | bon passage en tête pour 5 questions sur 6 (la sixième, en arabe, place deux passages proches dans l'ordre inverse) ; 4 hors sujet sur 4 au-dessus du seuil |
+
+Limites observées : `gemini-3.8-flash` a donné 3 échecs sur 9 demandes (délais et 503) puis a atteint sa limite
+gratuite de 20 demandes par jour. L'indexation a aussi été freinée par la limite par minute ; le worker reprend seul.
+Ollama et les relances sur panne réelle de Gemini n'ont été testés qu'avec des réponses simulées.
+
+### Phase 6 : terminée le 2026-12-17 (`feat/phase-6-assessment`)
+
+État des branches et PR (GitHub), vérifié le 2026-12-17 :
+- PR #8 (Phase 2) et PR #9 (Phase 3) : fusionnées dans `main`.
+- PR #11 (`feat/phase-4-media`, ouverte par l'utilisateur) : CI verte (4 jobs).
+- `feat/phase-6-assessment` : contient les Phases 4, 5 et 6 et les correctifs GitHub ci-dessous ; CI verte sur
+  GitHub (run #18 : lint, typecheck, tests, build ; Gitleaks ; Semgrep ; images + Trivy + SBOM). Pas de PR.
+- Dependabot : #1 à #5 et #7 fermées par Dependabot (déjà appliquées ou remplacées). #10 (`@types/node` 26) est
+  couverte par `feat/phase-6-assessment` et sera fermée par Dependabot après fusion. #6 (TypeScript 7) échoue au
+  lint (typescript-eslint ne prend pas TS 7 en charge) : TypeScript majeur désormais ignoré par Dependabot
+  (ADR-0002), PR à fermer.
+
+Correctifs GitHub (2026-12-17) : `@types/node` 22 → 26 (aligné sur Node 26), TypeScript 7 ignoré par Dependabot,
+CI lancée aussi sur les pushs des branches `feat/**`, `gitleaks-action` v3.0.0 (Node 24 ; la v2 tournait sur
+Node 20, retiré des runners GitHub).
+
+### Phase 6 — livré (ADR-0012)
+- Banque de questions par cours, 11 types (QCM unique et multiple, vrai/faux, réponse courte, ouverte, texte à
+  compléter, association, classement, numérique, programmation, étude de cas), difficulté, barème, leçon liée.
+- Quiz : temps limite contrôlé par le serveur, tentatives limitées, une seule tentative en cours, mélange des
+  questions et des réponses, seuil de réussite, corrigés selon la politique choisie, historique ; score calculé
+  par le serveur sur un instantané figé ; analyse par difficulté et leçons à revoir ; correction manuelle des
+  questions ouvertes, du code et des études de cas avec commentaire.
+- Exercices, labs et projets : rendu par lien GitHub (jamais récupéré par le serveur) et/ou PDF analysé par
+  ClamAV, grille d'évaluation, décision, commentaire, historique des corrections en ajout seul. Le code n'est
+  jamais exécuté (ADR-0007).
+- Flashcards : decks privés (liés ou non à un cours), révision notée « À revoir / Difficile / Correct / Facile »,
+  planification FSRS côté serveur (ts-fsrs), cartes maîtrisées, historique, statistiques de mémorisation réelles.
+- Certificats internes : conditions (cours terminé, quiz requis réussis), PDF avec QR code, page publique
+  `/verify/<code>`, révocation par un administrateur (MFA), motivée et journalisée. Mention « interne, non
+  accrédité » sur le PDF et la page publique.
+- Statistiques pédagogiques (équipe du cours) : inscrits, achèvement, tentatives, moyenne, réussite par question,
+  rendus à évaluer, certificats délivrés.
+- Web : page de quiz accessible au clavier (11 saisies, minuteur aligné sur le serveur), résultats, exercices,
+  « Révisions », « Mes certificats », activités sur la page du cours ; atelier : banque de questions, quiz,
+  exercices, correction, statistiques et activation du certificat ; administration : révocation ; FR/EN/AR.
+
+### Résultats mesurés Phase 6 (2026-12-17, Windows 10, Node 26.15.0, services du docker-compose)
+| Commande | Résultat |
+|---|---|
+| `prisma migrate deploy` sur une base vierge temporaire puis `prisma migrate diff --exit-code` | 10 migrations appliquées, aucune différence ; 28 contraintes CHECK sur les tables de la Phase 6, index unique partiel et 2 triggers append-only présents (base supprimée ensuite) |
+| `pnpm test` | content 42, API 37, web 43 tests passés |
+| `pnpm --filter @itcamp/api test:e2e` (Windows) | 55 passés, 2 ignorés (FFmpeg absent sous Windows), dont 8 nouveaux pour la Phase 6 |
+| `pnpm --filter @itcamp/web test:e2e` (Playwright + axe, Chrome) | 13/13 passés, dont le nouveau parcours quiz → correction dans l'atelier → résultat → certificat → vérification publique → flashcards, sans violation CSP ni axe |
+| `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build` | OK |
+| Semgrep (règles et exclusions de la CI, sur un export propre du commit) | 0 alerte ; 1 dépassement de délai de la règle `node_ssrf` sur `packages/content/src/assessment.ts` (fichier analysé par les autres règles ; aucune requête réseau dans ce fichier) |
+| Gitleaks (historique, 16 commits) | aucune fuite |
+| `pnpm audit` | 0 vulnérabilité |
+| `docker compose up --build -d` | OK ; migrate exit 0 (10 migrations, aucune en attente) ; api healthy ; worker et web démarrés ; `/fr/catalog` 200 ; `/fr/verify/<code>` 200 « Certificat authentique et valide » pour un certificat réel, code inconnu → page « introuvable » (API 404) ; `/fr/flashcards` et `/fr/certificates` sans session → redirection vers `/fr/login` |
+
+Corrigé au passage : `apps/api/test/learning.e2e-spec.ts` (Phase 5) ne passait pas `pnpm typecheck` (conversions
+de type refusées par TypeScript 6) ; la vérification de type inclut les tests, corrigé par `as unknown as`.
+
+### Reste ouvert (Phase 6)
+- P6-11 (formulaires dédiés par type de question au lieu du JSON), P6-12 (réémission après révocation, noms non
+  latins), P6-13 (IP du visiteur pour la vérification rendue par le serveur web), P6-14 (bac à sable de code, IA).
+- CI GitHub des Phases 4 à 6 non encore observée (pas de PR).
+
+### Phase 5 — livré (ADR-0011)
+- Visibilités : RESTRICTED (sommaire public, leçons aux inscrits) et PRIVATE (404 sauf inscrits) désormais
+  publiables ; accès accordé ou retiré par email par l'équipe du cours, depuis l'atelier, journalisé.
+- Inscription libre aux cours PUBLIC/UNLISTED, désinscription (progression conservée), progression par leçon
+  (part lue, position vidéo, leçon terminée), achèvement automatique du cours, tableau de bord « Mon apprentissage »
+  avec reprise et chiffres réels.
+- Lecteur vidéo : reprise à la position enregistrée sur le serveur (tous appareils) pour un inscrit, sinon locale.
+- Notes privées ancrées (leçon, section, instant vidéo), recherche, modification, export Markdown/JSON.
+- Favoris (cours ou leçon) et collections.
+- Recherche globale `/search` et champ de recherche dans l'en-tête : PostgreSQL plein texte FR/EN + `pg_trgm`
+  (fautes de frappe), filtrée par permissions dans la requête SQL, extraits surlignés sans HTML, limite par IP.
+- Roadmaps : dépendances entre cours d'un parcours (cycles refusés), ordre topologique, vue React Flow
+  (`@xyflow/react` 13, MIT) doublée d'une liste « Étape par étape » accessible ; éditeur dans l'administration
+  (glisser-déposer, liaison à la souris ou formulaire au clavier).
+- Traductions FR/EN/AR de tous les écrans et codes d'erreur.
+
+### Résultats mesurés Phase 5 (2026-12-15, Windows 10, Node 26.15.0, services du docker-compose)
+| Commande | Résultat |
+|---|---|
+| `prisma migrate deploy` sur une base vierge temporaire puis `prisma migrate diff --exit-code` | 9 migrations appliquées, aucune différence ; `pg_trgm`, trigger et 11 contraintes CHECK présents (base supprimée ensuite) |
+| `pnpm test` | content 29, API 37, web 32 tests passés |
+| `pnpm --filter @itcamp/api test:e2e` (Windows) | 47 passés, 2 ignorés (FFmpeg absent sous Windows), dont 7 nouveaux pour la Phase 5 |
+| `pnpm --filter @itcamp/web test:e2e` (Playwright + axe, Chrome) | 12/12 passés, dont le parcours apprenant complet (inscription, leçon terminée, note, favori, tableau de bord, notes, collection, recherche, roadmap), sans violation CSP ni axe |
+| typecheck et lint (API, web) | OK |
+| Semgrep (règles et exclusions de la CI, sur un export propre du commit) | 0 alerte |
+| Gitleaks (historique, 13 commits) | aucune fuite |
+| `pnpm audit` | 0 vulnérabilité |
+| `docker compose up --build -d` | OK ; migrate exit 0 (9 migrations, aucune en attente) ; api healthy ; worker démarré ; `/fr/catalog` et `/fr/search?q=python` 200 |
+
+Point relevé : un avertissement de dépréciation `pg` (« client.query() when the client is already executing a
+query ») apparaît pendant les tests. La trace pointe vers l'interpréteur de requêtes de Prisma 7.10.1
+(`PgTransaction.performIO` d'`@prisma/adapter-pg`), pas vers le code d'ItCamp ; à suivre lors de la mise à jour
+de Prisma (bloquant seulement avec `pg` 9).
+
+### Reste ouvert
+- CI GitHub des Phases 4 et 5 non encore observée (pas de PR) ; transcodage vidéo non retesté sous Linux pour la Phase 5.
+- P5-10 (langue de requête, synonymes), P5-11 (compétences), P4-09, P4-10, SC-01 (voir BACKLOG).
+
+### Phase 4 — résumé
+Médias livrés (ADR-0010) ; résultats mesurés ci-dessous.
 
 ### Correctif Semgrep (Phase 3, commit d91fc33)
 Semgrep signalait 2 alertes bloquantes réelles, reproduites en local sur un export propre du commit b58f352 :
@@ -52,10 +196,8 @@ avant ces lignes.
 Régressions trouvées par la suite complète et corrigées : test de configuration production (endpoint S3 public
 HTTPS désormais exigé) ; cases à cocher de l'atelier sous 24 px (axe `target-size`), agrandies.
 
-### Reste ouvert
-- CI GitHub de la Phase 4 non encore observée (pas de PR) ; transcodage vidéo non testé sous Windows (pas de FFmpeg).
+### Reste ouvert (Phase 4)
 - P4-09 transcriptions (Phase 7), P4-10 quotas de stockage et écran d'administration de la quarantaine.
-- P3-09, P3-10, P3-11 (voir BACKLOG).
 
 ### Correctif CI (Phase 2, commit c18d9af)
 Le job « Lint, typecheck, tests, build » échouait sur GitHub à l'étape Playwright : les tests e2e de l'API,
@@ -134,7 +276,7 @@ Aucune.
 
 ## Fonctionnalités restantes
 
-P2-12 (rôles SQL séparés), SC-01 (pnpm ≥ 10), puis Phases 3 à 8 (voir [BACKLOG.md](BACKLOG.md)).
+P8-09 à P8-13 et SC-01 (pnpm ≥ 10) du [BACKLOG](BACKLOG.md) ; fonctions absentes : [LIMITATIONS](docs/LIMITATIONS.md).
 
 ## Décisions techniques (résumé)
 
@@ -164,6 +306,13 @@ pnpm --filter @itcamp/api test:e2e
 pnpm --filter @itcamp/web build
 pnpm audit                        # puis override effect
 docker compose build api migrate / docker compose up --build -d
+# Phase 5
+pnpm --filter @itcamp/database exec prisma migrate dev --create-only --name phase5_learning   # puis SQL manuel
+pnpm --filter @itcamp/database exec prisma migrate deploy
+DATABASE_URL=<base vierge temporaire> prisma migrate deploy && prisma migrate diff --exit-code
+pnpm --filter @itcamp/api test:e2e ; pnpm --filter @itcamp/web exec playwright test
+docker run semgrep/semgrep semgrep scan <règles de la CI>   # sur `git archive HEAD`
+docker run zricethezav/gitleaks git /repo
 ```
 
 ## Résultats réels des tests
@@ -253,6 +402,10 @@ Gitleaks (exécuté localement en mode dossier) : 16 détections, **toutes dans 
    ([docs/security/semgrep-exclusions.md](docs/security/semgrep-exclusions.md)) : règles « good » d'en-têtes
    présents, réglages exigeant pnpm ≥ 10 (SC-01), 2 valeurs de test fictives.
    Relance locale (image `semgrep/semgrep`, mêmes arguments que la CI) : **0 constat**.
+9. Phase 8 : cours publié introuvable un instant (horloges de l'API et de PostgreSQL différentes) : corrigé, testé à ±5 s.
+10. Phase 8 : mot de passe dans l'adresse si un formulaire partait avant JavaScript : corrigé, testé.
+11. Phase 8 : inscription en erreur 500 sur une base neuve (rôles absents) : la migration ajoute les données de référence.
+12. Windows refuse de lancer les navigateurs de test téléchargés : Firefox et WebKit sont testés par la CI seulement.
 
 ## Risques résiduels
 
@@ -260,13 +413,15 @@ Gitleaks (exécuté localement en mode dossier) : 16 détections, **toutes dans 
 |--------|--------|------------|
 | `style-src 'unsafe-inline'` dans la CSP web | Faible | requis par React/next-font ; scripts strictement à nonce |
 | Limite par IP contournable si l'API est exposée hors du proxy web (`TRUST_PROXY`) | Faible | n'exposer l'API qu'au proxy ; la limite par compte reste effective |
-| Un seul compte PostgreSQL (pas de séparation migrator/app) | Moyen | P2-12 ; le trigger protège déjà `audit_logs` |
-| Vérification « dernier super_admin » hors transaction verrouillée (course théorique entre deux retraits simultanés) | Faible | à verrouiller avec P2-12 |
-| Emails envoyés de façon synchrone (latence SMTP visible) | Faible | file BullMQ prévue avec le worker (Phase 3) |
+| Emails envoyés pendant la requête (latence SMTP visible) | Faible | à passer dans la file du worker si le fournisseur est lent |
+| Sauvegardes sur la même machine, sans archivage continu | Élevé en production | P8-10, avant toute mise en production |
+| Cours et questions envoyés à Google avec Gemini | Moyen | assistant désactivable ; avertissement dans l'interface |
+| `MFA_ENCRYPTION_KEY` non remplaçable sans reconfigurer la MFA | Moyen | P8-13 |
 | Versions récentes (Next 16, NestJS 12, Prisma 7, ESLint 10) | Faible à moyen | Dependabot + tests |
 | Pas de licence choisie | — | décision du porteur du projet |
 
 ## Prochaine action
 
-En pause. À la reprise : fusion des PR #8 (Phase 2) puis #9 (Phase 3) par l'utilisateur, PR de la Phase 4 sur
-demande, puis Phase 5 (apprentissage : tableau de bord, inscriptions, progression).
+En pause, développement terminé. À faire par l'utilisateur : ouvrir et fusionner la PR de `feat/phase-8-industrialization`
+vers `main` (elle contient les Phases 5 à 8), puis prendre les décisions de
+[PRODUCTION.md](docs/operations/PRODUCTION.md) avant toute mise en ligne.

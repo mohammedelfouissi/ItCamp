@@ -8,6 +8,7 @@ import {
   type ReactNode,
   useId,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import type { ApiError } from '@/lib/client-api';
 
@@ -88,6 +89,21 @@ const VARIANTS: Record<Variant, string> = {
   danger: 'border border-error bg-surface text-error-text hover:bg-bg',
 };
 
+const noSubscription = () => () => {};
+
+/** Faux dans le HTML du serveur, vrai dès que React a pris la main sur le composant. */
+function useHydrated(): boolean {
+  return useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * Un bouton `type="button"` n'agit que par JavaScript : il reste inactif tant que la page n'est pas prête, sinon un clic
+ * trop rapide serait perdu sans aucun retour. Son apparence ne change pas pendant ce court instant.
+ */
 export function Button({
   variant = 'primary',
   busy = false,
@@ -96,12 +112,14 @@ export function Button({
   disabled,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; busy?: boolean }) {
+  const hydrated = useHydrated();
+  const off = Boolean(disabled) || busy;
   return (
     <button
       {...props}
-      disabled={disabled || busy}
+      disabled={off || (props.type === 'button' && !hydrated)}
       aria-busy={busy || undefined}
-      className={`inline-flex min-h-10 items-center justify-center rounded-md px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-10 items-center justify-center rounded-md px-4 py-2 text-sm font-semibold ${off ? 'cursor-not-allowed opacity-60' : ''} ${VARIANTS[variant]} ${className}`}
     >
       {children}
     </button>
@@ -161,6 +179,7 @@ const KNOWN_CODES = new Set([
   'forbidden',
   'self_role_change',
   'last_super_admin',
+  'invalid_status_change',
   'mfa_enrollment_required',
   'version_conflict',
   'course_locked',
@@ -178,6 +197,38 @@ const KNOWN_CODES = new Set([
   'limit_reached',
   'duplicate_course',
   'not_found',
+  'enrollment_required',
+  'not_enrolled',
+  'name_taken',
+  'invalid_question',
+  'invalid_rubric',
+  'invalid_grade',
+  'invalid_answer',
+  'attempt_expired',
+  'attempt_closed',
+  'attempts_exhausted',
+  'quiz_empty',
+  'empty_submission',
+  'invalid_github_url',
+  'already_accepted',
+  'certificate_not_eligible',
+  'invalid_certificate_name',
+  'already_revoked',
+  'ai_unavailable',
+  'overloaded',
+  'ai_disabled',
+  'ai_not_configured',
+  'ai_budget_exhausted',
+  'ai_quota_exceeded',
+  'ai_blocked',
+  'ai_question_required',
+  'ai_course_required',
+  'ai_lesson_required',
+  'ai_lesson_empty',
+  'ai_nothing_to_review',
+  'ai_no_result',
+  'ai_draft_decided',
+  'ai_deck_required',
 ]);
 
 /** Traduit une erreur d'API en message lisible ; aucun détail technique n'est affiché. */
@@ -185,6 +236,7 @@ export function useErrorMessage(): (error: ApiError) => string {
   const t = useTranslations('Errors');
   return (error) => {
     if (error.code === 'network_error') return t('network');
+    if (error.code === 'ai_quota_exceeded') return t(error.code);
     if (error.code === 'rate_limited' || error.status === 429) {
       return t('rate_limited', { seconds: error.retryAfterSeconds ?? 60 });
     }

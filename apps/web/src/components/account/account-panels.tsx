@@ -146,6 +146,7 @@ export function MfaPanel({ enabled }: { enabled: boolean }) {
             </a>
           </div>
           <form
+            method="post"
             className="flex flex-wrap items-end gap-2"
             onSubmit={async (event) => {
               event.preventDefault();
@@ -207,6 +208,7 @@ export function MfaPanel({ enabled }: { enabled: boolean }) {
 
       {state.step === 'disable' ? (
         <form
+          method="post"
           className="space-y-3"
           onSubmit={async (event) => {
             event.preventDefault();
@@ -260,6 +262,7 @@ export function PasswordPanel() {
       {error ? <Alert tone="error">{message(error)}</Alert> : null}
       {done ? <Alert tone="success">{t('success')}</Alert> : null}
       <form
+        method="post"
         className="space-y-4"
         onSubmit={async (event) => {
           event.preventDefault();

@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
+import { AiClient } from './ai/ai-client.service';
+import { AiIndexService } from './ai/ai-index.service';
+import { AiUsageService } from './ai/ai-usage.service';
 import { APP_CONFIG, AppConfigModule } from './config/config.module';
 import type { AppConfig } from './config/env.schema';
 import { CoreModule } from './core.module';
@@ -18,6 +21,13 @@ import { StorageService } from './media/storage.service';
     }),
     CoreModule,
   ],
-  providers: [StorageService, MediaQueueService, MediaProcessorService],
+  providers: [
+    StorageService,
+    MediaQueueService,
+    MediaProcessorService,
+    AiClient,
+    AiUsageService,
+    AiIndexService,
+  ],
 })
 export class WorkerModule {}

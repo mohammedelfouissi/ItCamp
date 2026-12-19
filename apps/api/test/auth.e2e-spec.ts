@@ -315,6 +315,31 @@ describe('Identité et sécurité (e2e, Phase 2)', () => {
     const promoted = await login(learnerEmail);
     expect((await promoted.get('/api/v1/auth/me')).body.roles).toEqual(['instructor', 'learner']);
 
+    // Suspension : sessions fermées aussitôt, connexion refusée, puis retour à la normale.
+    const victimEmail = email('suspendu');
+    await registerAndVerify(victimEmail);
+    const victim = await login(victimEmail);
+    const target = await prisma.client.user.findUniqueOrThrow({ where: { email: victimEmail } });
+    const setStatus = (id: string, status: string) =>
+      c.post(`/api/v1/admin/users/${id}/status`, { status });
+    expect((await setStatus(adminUser.id, 'SUSPENDED')).status).toBe(403);
+    expect(
+      (await victim.post(`/api/v1/admin/users/${target.id}/status`, { status: 'ACTIVE' })).status,
+    ).toBe(403);
+    expect((await setStatus(target.id, 'ACTIVE')).body.code).toBe('invalid_status_change');
+    expect((await setStatus(target.id, 'SUSPENDED')).status).toBe(204);
+    expect((await victim.get('/api/v1/auth/me')).status).toBe(401);
+    const refused = await client().post('/api/v1/auth/login', {
+      email: victimEmail,
+      password: PASSWORD,
+    });
+    expect(refused.status).toBe(401);
+    expect((await setStatus(target.id, 'ACTIVE')).status).toBe(204);
+    await login(victimEmail);
+    // Un autre administrateur ne peut être suspendu que par un super administrateur.
+    await prisma.client.userRole.create({ data: { userId: target.id, roleId: adminRole.id } });
+    expect((await setStatus(target.id, 'SUSPENDED')).status).toBe(403);
+
     const chain = await c.get('/api/v1/admin/audit-logs/verify');
     expect(chain.status).toBe(200);
     expect(chain.body.valid).toBe(true);

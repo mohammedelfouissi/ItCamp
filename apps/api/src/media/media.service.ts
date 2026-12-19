@@ -81,16 +81,18 @@ export class MediaService {
 
   /**
    * Lecture : gestionnaire, relecteur (contenus en relecture), ou tout utilisateur pouvant lire les cours si le
-   * média figure dans la publication en ligne d'un cours PUBLIC ou UNLISTED non archivé.
+   * média figure dans la publication en ligne d'un cours non archivé qui lui est ouvert : PUBLIC ou UNLISTED, ou
+   * tout cours (RESTRICTED, PRIVATE) auquel il est inscrit (Phase 5).
    */
   async loadViewable(auth: AuthContext, id: string): Promise<MediaAsset> {
     const asset = await this.load(id);
     if (canManageMedia(auth, asset) || hasPerm(auth, 'course:review')) return asset;
-    if (hasPerm(auth, 'course:read') && (await this.isInLivePublication(id))) return asset;
+    if (hasPerm(auth, 'course:read') && (await this.isInLivePublication(id, auth.userId)))
+      return asset;
     throw mediaNotFound();
   }
 
-  private async isInLivePublication(mediaId: string): Promise<boolean> {
+  private async isInLivePublication(mediaId: string, userId: string): Promise<boolean> {
     const rows = await this.prisma.client.$queryRaw<{ found: boolean }[]>`
       SELECT EXISTS (
         SELECT 1
@@ -101,7 +103,13 @@ export class MediaService {
           ORDER BY p.number DESC LIMIT 1
         ) live ON true
         WHERE c.withdrawn_at IS NULL
-          AND c.visibility IN ('PUBLIC', 'UNLISTED')
+          AND (
+            c.visibility IN ('PUBLIC', 'UNLISTED')
+            OR EXISTS (
+              SELECT 1 FROM enrollments e
+              WHERE e.course_id = c.id AND e.user_id = ${userId}::uuid AND e.status <> 'WITHDRAWN'
+            )
+          )
           AND jsonb_path_exists(live.snapshot, '$.** ? (@.mediaId == $id)', jsonb_build_object('id', ${mediaId}::text))
       ) AS found`;
     return rows[0]?.found === true;
@@ -116,6 +124,8 @@ export class MediaService {
         UNION ALL
         SELECT 1 FROM course_publications
         WHERE jsonb_path_exists(snapshot, '$.** ? (@.mediaId == $id)', jsonb_build_object('id', ${mediaId}::text))
+        UNION ALL
+        SELECT 1 FROM submissions WHERE media_id = ${mediaId}::uuid
       ) AS found`;
     return rows[0]?.found === true;
   }
@@ -393,6 +403,21 @@ export class MediaService {
           }
         : {}),
     };
+  }
+
+  /**
+   * URL présignée courte d'un fichier, SANS contrôle d'accès : réservée aux services qui ont déjà autorisé
+   * l'appelant (ex. soumission d'exercice vue par son auteur ou l'équipe du cours).
+   */
+  async signedFileUrl(id: string) {
+    const asset = await this.load(id);
+    this.assertAvailable(asset);
+    if (asset.kind === 'VIDEO') throw mediaNotFound();
+    const url = await this.storage.presignDownload(asset.objectKey!, {
+      contentType: asset.detectedType ?? undefined,
+      filename: asset.originalName,
+    });
+    return { url, expiresAt: new Date(Date.now() + this.storage.presignSeconds * 1000) };
   }
 
   /** URL présignée de courte durée pour une image ou un document. */

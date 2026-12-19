@@ -48,6 +48,7 @@ function UploadForm({ onUploaded }: { onUploaded: (item: MediaItem) => void }) {
 
   return (
     <form
+      method="post"
       ref={form}
       className="space-y-3 rounded-lg border border-border bg-surface p-4"
       onSubmit={async (event) => {
@@ -125,6 +126,7 @@ function ChaptersEditor({ detail, onSaved }: { detail: MediaDetail; onSaved: () 
   const [saved, setSaved] = useState(false);
   return (
     <form
+      method="post"
       className="space-y-2"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -203,6 +205,7 @@ function SubtitlesEditor({ detail, onSaved }: { detail: MediaDetail; onSaved: ()
         </ul>
       ) : null}
       <form
+        method="post"
         className="flex flex-wrap items-end gap-2"
         onSubmit={async (event) => {
           event.preventDefault();

@@ -15,23 +15,24 @@ Version 0.1 — 2026-12-14
 
 ```mermaid
 flowchart LR
-  V[Visiteur / Apprenant / Formateur / Admin] -->|HTTPS| N[Nginx reverse proxy]
-  N --> W[apps/web — Next.js]
-  N -->|/api/v1| A[apps/api — NestJS]
-  W -->|SSR fetch interne| A
+  V[Visiteur / Apprenant / Formateur / Admin] -->|HTTPS| N[edge : nginx, production]
+  N --> W[apps/web : Next.js]
+  N -->|URL signées| S[(SeaweedFS, S3)]
+  W -->|/api/v1, réseau interne| A[apps/api : NestJS]
   A --> P[(PostgreSQL + pgvector)]
   A --> R[(Redis)]
-  A --> S[(MinIO / S3)]
-  A -->|jobs| Q[[BullMQ sur Redis]]
-  Q --> K[apps/worker]
+  A --> S
+  A -->|files BullMQ| Q[[Redis]]
+  Q --> K[worker : même code que l'API]
   K --> S
   K --> C[ClamAV]
   K --> F[FFmpeg]
-  K --> M[Mailpit / SMTP]
-  A -->|HTTP interne, timeout| I[apps/ai-service — FastAPI]
-  I --> P
+  A --> M[Mailpit / SMTP]
+  A -->|HTTP interne, délai borné| I[apps/ai-service : FastAPI]
   I --> L[Gemini API / Ollama]
 ```
+
+Autres vues (cas d'utilisation, composants, séquences) : [docs/architecture/DIAGRAMS.md](docs/architecture/DIAGRAMS.md).
 
 ## 3. Structure du monorepo
 
@@ -78,7 +79,8 @@ que l'API, le worker et les seeds partagent une seule source de vérité. Le cli
 | `assessment` | quiz, exercices, projets, soumissions | 6 |
 | `retention` | flashcards, FSRS | 6 |
 | `certificates` | génération, vérification, révocation | 6 |
-| `search`, `notifications`, `discussions`, `analytics` | transverses | 5–6 |
+| `search` | recherche plein texte (notifications et discussions : non développées) | 5 |
+| `observability` | métriques et traces | 8 |
 | `ai` | façade vers ai-service, quotas | 7 |
 
 Règle de dépendance : un module de domaine n'importe que les **services exportés** d'un autre module ; pas
@@ -141,12 +143,15 @@ Les ADR complets sont dans [docs/architecture/adr](docs/architecture/adr).
 | 0006 | Vitest partout (NestJS 12 est ESM-only), Playwright pour E2E |
 | 0007 | Exécution de code des apprenants désactivée par défaut |
 | 0008 | Recherche PostgreSQL FTS + pg_trgm, pgvector pour le sémantique |
+| 0009 à 0012 | Éditeur par blocs ; médias ; visibilités et index de recherche ; évaluations et certificats |
+| 0013 | Assistant IA : droits et quotas dans l'API, modèle sans accès aux données |
+| 0014 | Exploitation : compte SQL restreint, métriques et traces, sauvegardes chiffrées |
 
 ## 7. Environnements
 
 | Environnement | Hébergement | Données | Particularités |
 |---------------|-------------|---------|----------------|
-| dev | Docker Compose local | seeds de démo | Mailpit, MinIO, comptes de démo |
+| dev | Docker Compose local | `pnpm demo` (facultatif) | Mailpit, SeaweedFS, comptes de démo aléatoires |
 | test (CI) | services GitHub Actions | éphémères | migrations à chaque run |
 | staging | à définir (décision humaine) | anonymisées | DAST autorisé |
 | production | à définir (décision humaine) | réelles | MFA admin obligatoire, pas de comptes par défaut |
@@ -155,7 +160,7 @@ Les ADR complets sont dans [docs/architecture/adr](docs/architecture/adr).
 
 | Dépendance indisponible | Comportement |
 |-------------------------|--------------|
-| ai-service / LLM | Les endpoints `/ai` renvoient 503 `problem+json` ; l'UI masque l'assistant et l'indique |
+| ai-service / LLM | Les endpoints `/ai` renvoient 503 `problem+json` ; le panneau des leçons disparaît si l'assistant est désactivé, sinon un message l'indique |
 | Worker / FFmpeg | Les nouvelles vidéos restent `PENDING` ; les vidéos `AVAILABLE` restent lisibles |
 | Redis | Readiness KO → l'instance sort du load balancer ; pas de repli silencieux sur une session non vérifiée |
 | ClamAV | Les fichiers restent en quarantaine (fail closed) |

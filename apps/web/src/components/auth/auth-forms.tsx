@@ -41,6 +41,7 @@ export function LoginForm() {
   const submission = useSubmission();
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={async (event) => {
         const values = formValues(event);
@@ -122,6 +123,7 @@ export function RegisterForm() {
 
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={async (event) => {
         const values = formValues(event);
@@ -221,6 +223,7 @@ export function ForgotPasswordForm() {
   }
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={async (event) => {
         const values = formValues(event);
@@ -260,6 +263,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
   }
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={async (event) => {
         const values = formValues(event);
@@ -307,6 +311,7 @@ export function MfaChallengeForm() {
   const [recovery, setRecovery] = useState(false);
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={async (event) => {
         const values = formValues(event);

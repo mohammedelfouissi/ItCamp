@@ -38,6 +38,7 @@ import type {
   UpdateModuleDto,
   UpdateStructureDto,
 } from './dto';
+import { indexPublication } from './search-index';
 import type { CourseSnapshot } from './snapshot';
 
 type Tx = Prisma.TransactionClient;
@@ -691,7 +692,12 @@ export class AuthoringService {
         );
       }
 
-      const now = new Date();
+      // Heure de PostgreSQL, seule référence des lectures (`live_from <= now()`) : avec celle de l'API, un cours
+      // resterait invisible après sa publication le temps de l'écart entre les deux horloges.
+      const [clock] = await tx.$queryRaw<
+        { now: Date }[]
+      >`SELECT date_trunc('milliseconds', now()) AS now`;
+      const now = clock?.now ?? new Date();
       let publishAt: Date | null = null;
       let publicationNumber: number | null = null;
       if (dto.to === 'SCHEDULED') {
@@ -711,7 +717,7 @@ export class AuthoringService {
           select: { number: true },
         });
         publicationNumber = (last?.number ?? 0) + 1;
-        await tx.coursePublication.create({
+        const publication = await tx.coursePublication.create({
           data: {
             courseId,
             number: publicationNumber,
@@ -719,7 +725,9 @@ export class AuthoringService {
             liveFrom: publishAt ?? now,
             createdById: auth.userId,
           },
+          select: { id: true },
         });
+        await indexPublication(tx, publication.id, snapshot);
       }
       if (from === 'SCHEDULED' && dto.to === 'APPROVED') {
         // Annulation d'une programmation : l'instantané n'a jamais été en ligne.

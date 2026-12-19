@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import {
+  AI_PROXY_TIMEOUT_MS,
   buildTargetUrl,
   forwardRequestHeaders,
   forwardResponseHeaders,
@@ -24,7 +25,7 @@ async function proxy(
     headers: forwardRequestHeaders(request.headers),
     redirect: 'manual',
     cache: 'no-store',
-    signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
+    signal: AbortSignal.timeout(path[0] === 'ai' ? AI_PROXY_TIMEOUT_MS : PROXY_TIMEOUT_MS),
   };
 
   if (request.method !== 'GET' && request.method !== 'HEAD') {

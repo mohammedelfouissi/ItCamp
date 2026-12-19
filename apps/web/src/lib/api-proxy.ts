@@ -6,6 +6,8 @@
 
 export const MAX_PROXY_BODY_BYTES = 1024 * 1024;
 export const PROXY_TIMEOUT_MS = 15_000;
+/** Un modèle local peut mettre plus d'une minute à répondre (l'API s'arrête avant, à AI_TIMEOUT_MS). */
+export const AI_PROXY_TIMEOUT_MS = 120_000;
 
 const FORWARDED_REQUEST_HEADERS = [
   'accept',

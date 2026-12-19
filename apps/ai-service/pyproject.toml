@@ -1,0 +1,40 @@
+[project]
+name = "itcamp-ai-service"
+version = "0.1.0"
+description = "Service IA interne d'ItCamp : embeddings, réponses avec sources et génération de brouillons"
+requires-python = ">=3.13"
+dependencies = [
+  "fastapi>=0.160,<1",
+  "httpx>=0.28,<1",
+  "pydantic>=2.12,<3",
+  "pydantic-settings>=2.12,<3",
+  "uvicorn>=0.50,<1",
+]
+
+[dependency-groups]
+dev = ["mypy>=2,<3", "pytest>=9,<10", "ruff>=0.15,<1"]
+
+[tool.uv]
+package = false
+# Versions publiées depuis moins de 7 jours ignorées (même délai que Dependabot).
+exclude-newer = "7 days"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
+# RUF001-003 : apostrophes et tirets typographiques du français.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,10 +1,11 @@
-# CI ItCamp — Phases 1-4 : installation reproductible, lint, typecheck, tests (unitaires + e2e sur vrais services),
+# CI ItCamp — Phases 1-8 : installation reproductible, lint, typecheck, tests (unitaires + e2e sur vrais services),
 # build, analyse des dépendances, détection de secrets, SAST, construction et scan des images.
 name: CI
 
 on:
   push:
-    branches: [main]
+    # Les branches de phase sont aussi vérifiées avant l'ouverture de leur PR.
+    branches: [main, 'feat/**']
   pull_request:
 
 permissions:
@@ -24,7 +25,7 @@ jobs:
   quality:
     name: Lint, typecheck, tests, build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -100,6 +101,12 @@ jobs:
         run: pnpm --filter @itcamp/database build
       - name: Migrations
         run: pnpm db:migrate
+      - name: Compte SQL restreint de l'application (ADR-0014)
+        run: |
+          APP_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$APP_PASSWORD"
+          echo "APP_DATABASE_PASSWORD=$APP_PASSWORD" >> "$GITHUB_ENV"
+          APP_DATABASE_PASSWORD="$APP_PASSWORD" pnpm db:app-role
       - name: Seeds de référence
         run: pnpm db:seed
       - name: Format
@@ -111,15 +118,66 @@ jobs:
       - name: Tests unitaires
         run: pnpm test
       - name: Tests e2e API (PostgreSQL, Redis et Mailpit réels)
-        run: pnpm --filter @itcamp/api test:e2e
+        run: pnpm --filter @itcamp/api test:e2e:cov
       - name: Build
         run: pnpm build
-      - name: Navigateur Playwright (Chromium)
-        run: pnpm --filter @itcamp/web exec playwright install --with-deps chromium
+      - name: Navigateurs Playwright (Chromium, Firefox, WebKit)
+        run: pnpm --filter @itcamp/web exec playwright install --with-deps chromium firefox webkit
       - name: Tests e2e web (Playwright + axe, API et services réels)
         run: pnpm --filter @itcamp/web test:e2e
+      - name: Mêmes tests avec Firefox (NFR-13)
+        if: ${{ !cancelled() }}
+        run: PW_BROWSER=firefox pnpm --filter @itcamp/web test:e2e
+      - name: Mêmes tests avec WebKit, moteur de Safari (NFR-13)
+        if: ${{ !cancelled() }}
+        run: PW_BROWSER=webkit pnpm --filter @itcamp/web test:e2e
+      - name: Lighthouse (NFR-1, NFR-6)
+        if: ${{ !cancelled() }}
+        run: |
+          (cd apps/api && node dist/main.js > /tmp/api.log 2>&1) &
+          (cd apps/web && API_INTERNAL_URL=http://localhost:4000/api/v1 pnpm exec next start --port 3000 > /tmp/web.log 2>&1) &
+          timeout 90 bash -c 'until curl -sf localhost:4000/api/v1/health/ready && curl -sf -o /dev/null localhost:3000/fr; do sleep 2; done'
+          CHROME_PATH="$(which google-chrome)" node tests/lighthouse/run.mjs
+      - name: Parcours de démonstration (exemples de code exécutés)
+        run: node scripts/demo/export.mjs | python3 -I scripts/demo/check.py
       - name: Audit des dépendances (bloquant sur critique)
         run: pnpm audit --prod --audit-level critical
+
+  ai-service:
+    name: Service IA (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/ai-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Installation reproductible (uv.lock)
+        run: pipx install uv==0.14.0 && uv sync --frozen --python 3.13
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen ruff format --check .
+      - run: uv run --frozen mypy itcamp_ai tests
+      - run: uv run --frozen pytest -q
+
+  operations:
+    name: Alertes, scripts d'exploitation, configuration de production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Règles d'alerte Prometheus
+        run: >-
+          docker run --rm --entrypoint promtool -v "$PWD/infrastructure/monitoring:/m:ro" -w /m
+          prom/prometheus:v3.16.0 test rules alerts.test.yml
+      - name: Scripts shell
+        run: shellcheck infrastructure/backups/*.sh tests/security/zap.sh
+      - name: Fichiers Compose (développement et production)
+        run: |
+          node scripts/init-env.mjs
+          docker compose --profile ai --profile monitoring --profile ops config -q
+          ITCAMP_DOMAIN=exemple.test ITCAMP_MEDIA_DOMAIN=medias.exemple.test TLS_CERT_DIR=/tmp \
+            SMTP_HOST=smtp.exemple.test SMTP_PORT=587 MAIL_FROM=no-reply@exemple.test \
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
 
   secrets:
     name: Détection de secrets (Gitleaks)
@@ -129,7 +187,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -159,7 +217,7 @@ jobs:
     name: Images Docker + scan Trivy + SBOM
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: quality
+    needs: [quality, ai-service]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build API
@@ -168,6 +226,10 @@ jobs:
         run: docker build -f infrastructure/docker/api/Dockerfile --target worker -t itcamp-worker:ci .
       - name: Build web
         run: docker build -f infrastructure/docker/web/Dockerfile -t itcamp-web:ci .
+      - name: Build service IA
+        run: docker build -f infrastructure/docker/ai/Dockerfile -t itcamp-ai:ci .
+      - name: Build sauvegarde
+        run: docker build -f infrastructure/docker/backup/Dockerfile -t itcamp-backup:ci .
       - name: Scan Trivy (bloquant sur CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -189,6 +251,22 @@ jobs:
         with:
           scan-type: image
           image-ref: itcamp-web:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Scan Trivy service IA
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: itcamp-ai:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Scan Trivy sauvegarde
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: itcamp-backup:ci
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: '1'

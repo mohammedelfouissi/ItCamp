@@ -70,6 +70,10 @@ export const envSchema = z
     RATE_LIMIT_LOGIN_PER_IP: z.coerce.number().int().min(1).default(20),
     RATE_LIMIT_REGISTER_PER_IP_HOUR: z.coerce.number().int().min(1).default(5),
     RATE_LIMIT_EMAIL_PER_ACCOUNT_HOUR: z.coerce.number().int().min(1).default(3),
+    /** Recherche publique : requêtes par IP et par minute (SR-DOS). */
+    RATE_LIMIT_SEARCH_PER_IP_MINUTE: z.coerce.number().int().min(1).default(60),
+    /** Écritures de l'espace apprenant (progression, notes, favoris) par compte et par minute. */
+    RATE_LIMIT_LEARNING_WRITES_PER_MINUTE: z.coerce.number().int().min(1).default(120),
 
     // --- Emails ---
     WEB_BASE_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:3000'),
@@ -110,10 +114,54 @@ export const envSchema = z
     MEDIA_MAX_VIDEO_SECONDS: z.coerce.number().int().min(1).max(86400).default(14400),
     FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
     FFPROBE_PATH: z.string().min(1).default('ffprobe'),
+
+    // --- Assistant IA (Phase 7, ADR-0013). Facultatif : sans AI_SERVICE_URL, tout le reste fonctionne. ---
+    AI_SERVICE_URL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.url({ protocol: /^https?$/ }).optional(),
+    ),
+    /** Secret partagé avec le service IA (32 caractères au moins). */
+    AI_INTERNAL_TOKEN: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().min(32, 'doit contenir au moins 32 caractères').optional(),
+    ),
+    /** Doit rester inférieur au délai du proxy web pour les routes IA (120 s). */
+    AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(107_000).default(105_000),
+    /** Quotas glissants sur 24 heures, par compte. */
+    AI_DAILY_REQUESTS_PER_USER: z.coerce.number().int().min(1).default(40),
+    AI_DAILY_TOKENS_PER_USER: z.coerce.number().int().min(1000).default(150_000),
+    /** Budget global par mois civil (UTC), indexation comprise. */
+    AI_MONTHLY_TOKEN_BUDGET: z.coerce.number().int().min(1000).default(5_000_000),
+    RATE_LIMIT_AI_PER_MINUTE: z.coerce.number().int().min(1).default(6),
+    /**
+     * Distance cosinus au-delà de laquelle un passage est jugé hors sujet. Mesuré avec gemini-embedding-2 sur un petit
+     * jeu d'essai : bons passages sous 0,32, questions hors sujet au-dessus de 0,45. À recalibrer pour un autre modèle.
+     */
+    AI_MAX_DISTANCE: z.coerce.number().min(0.05).max(2).default(0.4),
+
+    /** Port interne des métriques Prometheus (/metrics). Vide = désactivé. Ne jamais le publier. */
+    METRICS_PORT: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.coerce.number().int().min(1).max(65535).optional(),
+    ),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(1),
   })
   .superRefine((env, ctx) => {
+    if (env.AI_SERVICE_URL && !env.AI_INTERNAL_TOKEN) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AI_INTERNAL_TOKEN'],
+        message: 'requis quand AI_SERVICE_URL est défini',
+      });
+    }
     if (env.NODE_ENV !== 'production') return;
+    if (env.AI_INTERNAL_TOKEN?.toLowerCase().includes('change-me')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AI_INTERNAL_TOKEN'],
+        message: 'valeur fictive interdite en production',
+      });
+    }
     if (env.COOKIE_SECURE === false) {
       ctx.addIssue({
         code: 'custom',

@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { StatusBadge } from '@/components/studio/course-editor';
 import { NewCourseForm } from '@/components/studio/new-course-form';
+import { TableScroll } from '@/components/ui/table-scroll';
 import { Link } from '@/i18n/navigation';
 import type { AuthoringCourseRow } from '@/lib/catalog-types';
 import { requireUser, resolveLocale } from '@/lib/page-helpers';
@@ -69,7 +70,10 @@ export default async function StudioPage({ params }: { params: Promise<{ locale:
         {result.data.items.length === 0 ? (
           <p className="text-muted">{t('noCourses')}</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border">
+          <TableScroll
+            label={seeAll ? t('allCourses') : t('myCourses')}
+            className="rounded-lg border border-border"
+          >
             <table className="w-full text-sm">
               <thead className="bg-surface text-start">
                 <tr>
@@ -115,7 +119,7 @@ export default async function StudioPage({ params }: { params: Promise<{ locale:
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         )}
       </section>
     </main>

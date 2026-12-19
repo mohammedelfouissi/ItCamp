@@ -61,7 +61,7 @@ services:
     deploy:
       resources: { limits: { cpus: '0.25', memory: 128m } }
 
-  # Applique les migrations Prisma puis s'arrête (compte de migration, ADR-0003).
+  # Applique les migrations Prisma et les rôles de référence, met à jour le compte de l'application puis s'arrête (ADR-0003, ADR-0014).
   migrate:
     build:
       context: .
@@ -69,6 +69,7 @@ services:
       target: migrate
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?APP_DATABASE_PASSWORD requis}
     depends_on:
       postgres: { condition: service_healthy }
     networks: [backend]
@@ -85,12 +86,16 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       API_PORT: 4000
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      DATABASE_URL: postgresql://itcamp_app:${APP_DATABASE_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET requis}
       API_CORS_ORIGINS: ${API_CORS_ORIGINS:-http://localhost:3000}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_PRETTY: 'false'
+      # Port interne, non publié (profil « monitoring »). Traces : OTEL_DOCKER_ENDPOINT=http://jaeger:4318
+      METRICS_PORT: 9464
+      OTEL_SERVICE_NAME: itcamp-api
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_DOCKER_ENDPOINT:-}
       # Le service web (proxy /api/v1) est le seul intermédiaire : un saut de confiance.
       TRUST_PROXY: ${TRUST_PROXY:-true}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?MFA_ENCRYPTION_KEY requis}
@@ -102,31 +107,43 @@ services:
       MAIL_FROM: ${MAIL_FROM:-ItCamp <no-reply@itcamp.local>}
       S3_ENDPOINT: http://seaweedfs:8333
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:8333}
+      S3_BUCKET_MEDIA: ${S3_BUCKET_MEDIA:-itcamp-media}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID requis}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY requis}
       CLAMAV_HOST: clamav
       CLAMAV_PORT: 3310
+      # Assistant IA facultatif (profil « ai ») : vide = désactivé, le reste fonctionne sans lui.
+      AI_SERVICE_URL: ${AI_DOCKER_URL:-}
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-}
+      AI_MAX_DISTANCE: ${AI_MAX_DISTANCE:-0.4}
+      AI_DAILY_REQUESTS_PER_USER: ${AI_DAILY_REQUESTS_PER_USER:-40}
+      AI_DAILY_TOKENS_PER_USER: ${AI_DAILY_TOKENS_PER_USER:-150000}
+      AI_MONTHLY_TOKEN_BUDGET: ${AI_MONTHLY_TOKEN_BUDGET:-5000000}
     ports: ['127.0.0.1:${API_PORT:-4000}:4000']
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
       seaweedfs: { condition: service_healthy }
-    networks: [backend, frontend]
+    networks: [backend, frontend, ai, monitoring]
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
+    # bash seul : lancer un processus Node à chaque sonde figeait l'API jusqu'à 2 s (mesuré, PERFORMANCE.md).
     healthcheck:
       test:
-        [
-          'CMD',
-          'node',
-          '-e',
-          "fetch('http://127.0.0.1:4000/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
-        ]
-      interval: 10s
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/4000 &&
+          printf 'GET /api/v1/health/live HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          grep -q '200 OK' <&3
+      interval: 15s
       timeout: 3s
-      retries: 10
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
     deploy:
       resources: { limits: { cpus: '1.0', memory: 512m } }
 
@@ -140,25 +157,37 @@ services:
       target: worker
     environment:
       NODE_ENV: ${NODE_ENV:-development}
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      DATABASE_URL: postgresql://itcamp_app:${APP_DATABASE_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET requis}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?MFA_ENCRYPTION_KEY requis}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_PRETTY: 'false'
+      # Port interne, non publié (profil « monitoring »). Traces : OTEL_DOCKER_ENDPOINT=http://jaeger:4318
+      METRICS_PORT: 9464
+      OTEL_SERVICE_NAME: itcamp-worker
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_DOCKER_ENDPOINT:-}
       S3_ENDPOINT: http://seaweedfs:8333
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:8333}
+      S3_BUCKET_MEDIA: ${S3_BUCKET_MEDIA:-itcamp-media}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID requis}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY requis}
       CLAMAV_HOST: clamav
       CLAMAV_PORT: 3310
+      # Assistant IA facultatif (profil « ai ») : vide = désactivé, le reste fonctionne sans lui.
+      AI_SERVICE_URL: ${AI_DOCKER_URL:-}
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-}
+      AI_MAX_DISTANCE: ${AI_MAX_DISTANCE:-0.4}
+      AI_DAILY_REQUESTS_PER_USER: ${AI_DAILY_REQUESTS_PER_USER:-40}
+      AI_DAILY_TOKENS_PER_USER: ${AI_DAILY_TOKENS_PER_USER:-150000}
+      AI_MONTHLY_TOKEN_BUDGET: ${AI_MONTHLY_TOKEN_BUDGET:-5000000}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       seaweedfs: { condition: service_healthy }
       clamav: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
-    networks: [backend]
+    networks: [backend, ai, monitoring]
     read_only: true
     tmpfs: ['/tmp:size=4g']
     cap_drop: [ALL]
@@ -232,12 +261,134 @@ services:
     deploy:
       resources: { limits: { cpus: '1.0', memory: 512m } }
 
+  # Service IA interne (Phase 7, ADR-0013). Réseau dédié : aucun accès à PostgreSQL, Redis ni au stockage.
+  ai-service:
+    <<: *hardening
+    profiles: [ai]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/ai/Dockerfile
+    environment:
+      AI_ENVIRONMENT: ${NODE_ENV:-development}
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-}
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      AI_OLLAMA_URL: http://ollama:11434
+      AI_OLLAMA_CHAT_MODEL: ${AI_OLLAMA_CHAT_MODEL:-gemma3:4b}
+      AI_GEMINI_API_KEY: ${AI_GEMINI_API_KEY:-}
+      AI_GEMINI_CHAT_MODEL: ${AI_GEMINI_CHAT_MODEL:-gemini-3.5-flash-lite}
+    # 127.0.0.1 uniquement, pour une API lancée hors Docker.
+    ports: ['127.0.0.1:${AI_PORT:-8000}:8000']
+    networks: [ai]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    deploy:
+      resources: { limits: { cpus: '1.0', memory: 512m } }
+
+  # Option : modèles locaux (AI_PROVIDER=ollama), pour une machine puissante. Aucun port publié.
+  ollama:
+    <<: *hardening
+    profiles: [ai-local]
+    image: ollama/ollama:0.40.24
+    volumes: [ollama-data:/root/.ollama]
+    networks: [ai]
+    cap_drop: [ALL]
+    deploy:
+      resources: { limits: { cpus: '4.0', memory: 6g } }
+
+  # --- Supervision (profil « monitoring », ADR-0014) : interfaces sur 127.0.0.1 uniquement ---
+  prometheus:
+    <<: *hardening
+    profiles: [monitoring]
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    ports: ['127.0.0.1:${PROMETHEUS_PORT:-9090}:9090']
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    networks: [monitoring]
+    read_only: true
+    cap_drop: [ALL]
+    deploy:
+      resources: { limits: { cpus: '0.5', memory: 512m } }
+
+  grafana:
+    <<: *hardening
+    profiles: [monitoring]
+    image: grafana/grafana:13.2.8
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+    # Refuse de démarrer avec le mot de passe par défaut de Grafana.
+    entrypoint: ['/bin/sh', '-c', 'test -n "$$GF_SECURITY_ADMIN_PASSWORD" || { echo "GRAFANA_ADMIN_PASSWORD requis"; exit 1; }; exec /run.sh']
+    ports: ['127.0.0.1:${GRAFANA_PORT:-3001}:3000']
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks: [monitoring]
+    cap_drop: [ALL]
+    deploy:
+      resources: { limits: { cpus: '0.5', memory: 512m } }
+
+  # Traces en mémoire : perdues à l'arrêt, suffisant pour diagnostiquer en local.
+  jaeger:
+    <<: *hardening
+    profiles: [monitoring]
+    image: jaegertracing/jaeger:2.22.0
+    ports: ['127.0.0.1:${JAEGER_PORT:-16686}:16686']
+    networks: [monitoring]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    deploy:
+      resources: { limits: { cpus: '0.5', memory: 512m } }
+
+  # Sauvegarde et restauration, à la demande (docs/operations/BACKUP.md) :
+  # docker compose --profile ops run --rm backup
+  backup:
+    profiles: [ops]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backup/Dockerfile
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_BUCKET_MEDIA: ${S3_BUCKET_MEDIA:-itcamp-media}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes: [backup-data:/backups]
+    networks: [backend]
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+
 networks:
   backend:
   frontend:
+  ai:
+  monitoring:
 
 volumes:
   postgres-data:
   redis-data:
   seaweedfs-data:
   clamav-data:
+  ollama-data:
+  prometheus-data:
+  grafana-data:
+  backup-data:
