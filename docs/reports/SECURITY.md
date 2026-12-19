@@ -29,6 +29,7 @@ sur une copie de la base (BACKUP.md), **jamais sur une production**.
 | `Cross-Origin-Opener-Policy` et `Cross-Origin-Resource-Policy` absents du site | Faible | ajoutés |
 | Next.js conserve un `X-Forwarded-For` envoyé par le client : limites par IP contournables sans proxy devant | Moyenne | proxy `edge` qui remplace l'en-tête ; limites par compte déjà en place |
 | Un seul compte PostgreSQL pour tout | Moyenne | compte `itcamp_app` restreint (ADR-0014) |
+| Outil `gosu` vulnérable (CVE-2025-68121) et inutile dans l'image de sauvegarde | Faible (jamais exécuté) | retiré ; image analysée par Trivy dans la CI |
 | Retrait simultané des deux derniers super administrateurs | Faible | verrou dans la transaction (non testé en concurrence) |
 | Code MFA refusé à un téléphone en avance d'une seconde | Fonctionnel | 5 s d'avance admises ; rejeu toujours refusé, testé |
 
@@ -53,5 +54,6 @@ La liste complète est dans [THREAT_MODEL](../../THREAT_MODEL.md), section 6. Le
 
 - injection d'instructions dans l'assistant : réduite, jamais exclue ; l'impact se limite à une mauvaise réponse ;
 - cours et questions envoyés à Google quand Gemini est actif ;
+- images tierces (PostgreSQL, Redis, ClamAV, SeaweedFS, nginx) non analysées par la CI : à mettre à jour régulièrement ;
 - déni de service volumétrique : à traiter par l'hébergeur ;
 - changer `MFA_ENCRYPTION_KEY` oblige chacun à reconfigurer sa MFA.
