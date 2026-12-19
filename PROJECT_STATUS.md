@@ -27,8 +27,8 @@ l'utilisateur et les décisions de [PRODUCTION.md](docs/operations/PRODUCTION.md
 | Vitesse de 7 pages | LCP 0,86 à 1,07 s, CLS 0, interaction 48 à 64 ms (laboratoire) |
 | ZAP | API connectée : 0 échec, 3 avertissements ; site : 0 échec, 9 avertissements ([SECURITY](docs/reports/SECURITY.md)) |
 | HTTPS de production, base neuve, en local | inscription, vérification, connexion, cookies `__Host-`, MFA exigée pour un administrateur |
-| Semgrep, Gitleaks | SEMGREP_RESULT |
-| CI GitHub | CI_RESULT |
+| Semgrep, Gitleaks | aucun secret ; 3 constats Semgrep (en-tête `Host` transmis par nginx) corrigés, relance à 0 sur nginx |
+| CI GitHub | en attente du premier envoi |
 
 ### Reste ouvert (Phase 8)
 - Objectif de 500 utilisateurs simultanés, à mesurer sur l'hébergement choisi.

@@ -38,11 +38,11 @@ server {
   location / {
     proxy_pass http://web:3000;
     proxy_http_version 1.1;
-    proxy_set_header Host $host;
+    proxy_set_header Host ${ITCAMP_DOMAIN};
     # Remplace toute valeur envoyée par le client : c'est ce qui rend les limites par IP fiables (TRUST_PROXY=true).
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto https;
-    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Host ${ITCAMP_DOMAIN};
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection $connection_upgrade;
     proxy_read_timeout 125s; # assistant IA : 120 s au plus côté web
@@ -65,7 +65,7 @@ server {
     proxy_pass http://seaweedfs:8333;
     proxy_http_version 1.1;
     # Le nom d'hôte fait partie de la signature.
-    proxy_set_header Host $host;
+    proxy_set_header Host ${ITCAMP_MEDIA_DOMAIN};
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_read_timeout 300s;
   }
