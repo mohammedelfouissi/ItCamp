@@ -8,6 +8,7 @@ import {
   type ReactNode,
   useId,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import type { ApiError } from '@/lib/client-api';
 
@@ -88,6 +89,21 @@ const VARIANTS: Record<Variant, string> = {
   danger: 'border border-error bg-surface text-error-text hover:bg-bg',
 };
 
+const noSubscription = () => () => {};
+
+/** Faux dans le HTML du serveur, vrai dès que React a pris la main sur le composant. */
+function useHydrated(): boolean {
+  return useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * Un bouton `type="button"` n'agit que par JavaScript : il reste inactif tant que la page n'est pas prête, sinon un clic
+ * trop rapide serait perdu sans aucun retour. Son apparence ne change pas pendant ce court instant.
+ */
 export function Button({
   variant = 'primary',
   busy = false,
@@ -96,12 +112,14 @@ export function Button({
   disabled,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; busy?: boolean }) {
+  const hydrated = useHydrated();
+  const off = Boolean(disabled) || busy;
   return (
     <button
       {...props}
-      disabled={disabled || busy}
+      disabled={off || (props.type === 'button' && !hydrated)}
       aria-busy={busy || undefined}
-      className={`inline-flex min-h-10 items-center justify-center rounded-md px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-10 items-center justify-center rounded-md px-4 py-2 text-sm font-semibold ${off ? 'cursor-not-allowed opacity-60' : ''} ${VARIANTS[variant]} ${className}`}
     >
       {children}
     </button>

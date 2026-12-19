@@ -113,6 +113,10 @@ export async function enrollMfa(page: Page) {
     .getByRole('button', { name: 'J’ai enregistré mes codes' })
     .or(page.getByRole('button', { name: "J'ai enregistré mes codes" }))
     .click();
+  // Les données du serveur se rechargent ensuite : partir avant la fin ferait revenir Firefox et Safari sur la page.
+  await expect(
+    page.getByRole('button', { name: 'Générer de nouveaux codes de récupération' }),
+  ).toBeVisible();
 }
 
 /**

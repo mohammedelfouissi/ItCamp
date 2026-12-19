@@ -95,15 +95,16 @@ test('clavier : lien d’évitement, puis champs de connexion dans l’ordre', a
   page,
   browserName,
 }) => {
-  // Safari n'atteint les liens qu'avec Option+Tab, sauf réglage contraire du système.
-  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.goto('/fr/login');
-  await page.keyboard.press(tab);
-  await expect(page.getByRole('link', { name: /contenu/i })).toBeFocused();
+  const skip = page.getByRole('link', { name: /contenu/i });
+  // Par défaut, Safari ne s'arrête que sur les champs et les boutons avec Tab : le lien reçoit le focus directement.
+  if (browserName === 'webkit') await skip.focus();
+  else await page.keyboard.press('Tab');
+  await expect(skip).toBeFocused();
   await page.keyboard.press('Enter');
   const order: string[] = [];
   for (let i = 0; i < 12 && !order.includes('password'); i++) {
-    await page.keyboard.press(tab);
+    await page.keyboard.press('Tab');
     order.push(
       await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type ?? ''),
     );

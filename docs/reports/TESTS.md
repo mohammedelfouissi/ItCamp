@@ -39,9 +39,16 @@ Lignes couvertes : 81,65 % au total. Seuil bloquant de 80 % sur l'ensemble des m
 - **Assistant** : droits, sources, quotas, panne du service.
 - **Exploitation** : métriques, droits du compte PostgreSQL restreint, deux instances de l'API.
 
+## Défauts trouvés par ces tests en Phase 8
+
+- Cours publié introuvable un instant quand les horloges de l'API et de PostgreSQL diffèrent.
+- Clic perdu sur un bouton pressé avant que la page soit prête (vu avec WebKit) : le bouton attend maintenant.
+- Page d'administration du catalogue trop large à 320 px avec des titres longs.
+
 ## Ce qui n'est pas testé
 
-- Firefox et le moteur de Safari sur ce poste : Windows refuse de lancer ces navigateurs de test. Ils sont lancés par la CI.
+- Firefox sur ce poste : Windows refuse de lancer ce navigateur de test. La CI passe tous les parcours avec Firefox et WebKit,
+  sauf les mesures de vitesse, propres à Chromium. WebKit pour Windows plante dans le parcours d'évaluation, pas sous Linux.
 - Safari réel, téléphones réels, lecteur d'écran.
 - Retrait simultané des deux derniers super administrateurs (verrou présent, jamais éprouvé en concurrence).
 - Les réponses de Gemini dans les tests automatiques : seulement des essais manuels (PROJECT_STATUS, Phase 7).
