@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { inlineToPlain } from '@itcamp/content';
+import { LessonAssistant } from '@/components/ai/lesson-assistant';
 import { BlockRenderer } from '@/components/content/block-renderer';
 import { BookmarkButton } from '@/components/learning/bookmark-button';
 import { LessonTracker } from '@/components/learning/lesson-tracker';
@@ -93,6 +94,7 @@ export default async function LessonPage({
                 </Link>
               </p>
             )}
+            <LessonAssistant courseSlug={data.course.slug} lessonSlug={data.slug} />
             <NotesPanel courseSlug={data.course.slug} lessonSlug={data.slug} sections={sections} />
           </>
         }

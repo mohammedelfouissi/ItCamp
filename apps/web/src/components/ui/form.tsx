@@ -195,6 +195,20 @@ const KNOWN_CODES = new Set([
   'certificate_not_eligible',
   'invalid_certificate_name',
   'already_revoked',
+  'ai_unavailable',
+  'ai_disabled',
+  'ai_not_configured',
+  'ai_budget_exhausted',
+  'ai_quota_exceeded',
+  'ai_blocked',
+  'ai_question_required',
+  'ai_course_required',
+  'ai_lesson_required',
+  'ai_lesson_empty',
+  'ai_nothing_to_review',
+  'ai_no_result',
+  'ai_draft_decided',
+  'ai_deck_required',
 ]);
 
 /** Traduit une erreur d'API en message lisible ; aucun détail technique n'est affiché. */
@@ -202,6 +216,7 @@ export function useErrorMessage(): (error: ApiError) => string {
   const t = useTranslations('Errors');
   return (error) => {
     if (error.code === 'network_error') return t('network');
+    if (error.code === 'ai_quota_exceeded') return t(error.code);
     if (error.code === 'rate_limited' || error.status === 429) {
       return t('rate_limited', { seconds: error.retryAfterSeconds ?? 60 });
     }

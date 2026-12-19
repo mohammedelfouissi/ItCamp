@@ -3,8 +3,7 @@
 > **Learn. Build. Master.** — Plateforme de formation professionnelle (LMS, CMS pédagogique, roadmaps,
 > évaluation, révision espacée, assistant IA optionnel).
 
-**État actuel : Phase 1 (fondations).** Les fonctionnalités métier (comptes, cours, quiz…) arrivent à
-partir de la Phase 2. Voir [PROJECT_STATUS.md](PROJECT_STATUS.md) pour l'état réel et vérifié.
+Comptes, catalogue, médias, progression, évaluations, certificats internes et assistant IA sont en place. Voir [PROJECT_STATUS.md](PROJECT_STATUS.md) pour l'état réel et vérifié.
 
 ## Démarrage rapide (Docker)
 
@@ -23,6 +22,20 @@ docker compose up --build -d     # PostgreSQL, Redis, Mailpit, migrations, API, 
 | Mailpit (emails de développement) | http://localhost:8025 |
 
 Tous les ports sont liés à `127.0.0.1`.
+
+## Assistant IA (facultatif)
+
+Sans configuration, l'assistant est désactivé et tout le reste fonctionne.
+
+1. Dans `.env` : `AI_INTERNAL_TOKEN` (`openssl rand -hex 32`), `AI_DOCKER_URL=http://ai-service:8000` et
+   `AI_GEMINI_API_KEY` (clé créée sur https://aistudio.google.com/apikey).
+2. `docker compose --profile ai up --build -d`
+3. Un administrateur active l'assistant dans « Administration ». L'indexation des cours démarre dans la minute.
+
+Avec Gemini, les questions et les cours publiés sont envoyés à Google ; l'offre gratuite autorise Google à s'en servir
+pour améliorer ses produits. Pour des modèles locaux (machine puissante) : `AI_PROVIDER=ollama`, profils `ai` et
+`ai-local`, puis `docker compose exec ollama ollama pull gemma3:4b` et `… pull embeddinggemma`. Voir
+[ADR-0013](docs/architecture/adr/0013-ai-assistant.md).
 
 ## Développement sans conteneur applicatif
 
@@ -52,6 +65,7 @@ pnpm build
 
 ```text
 apps/api        API NestJS 12 (/api/v1)
+apps/ai-service Service IA FastAPI (interne)
 apps/web        Next.js 16 (App Router), i18n FR/EN/AR
 database        Schéma Prisma 7, migrations, seeds
 packages/config TypeScript, ESLint et Prettier partagés

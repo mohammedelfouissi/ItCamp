@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useId, useState } from 'react';
+import { FlashcardDrafts } from '@/components/ai/flashcard-drafts';
 import { Alert, Button, Field, useErrorMessage } from '@/components/ui/form';
 import type { Card, Deck, ReviewStats } from '@/lib/assessment';
 import { apiRequest, type ApiError } from '@/lib/client-api';
@@ -107,6 +108,8 @@ export function FlashcardsApp() {
           ) : null}
         </section>
       ) : null}
+
+      {decks ? <FlashcardDrafts decks={decks} onAccepted={reload} /> : null}
 
       <section aria-labelledby="decks" className="space-y-3">
         <h2 id="decks" className="text-xl font-semibold">

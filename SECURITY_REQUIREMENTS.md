@@ -140,4 +140,6 @@ l'altération. Identifiant de corrélation propagé (`X-Request-Id`).
 | Rendus de fichiers et liens | SR-FILE, SR-SSRF | PDF via ClamAV + type réel, lien GitHub validé sans requête serveur | `assessment.e2e-spec.ts`, `assessment.spec.ts` (Playwright) | ✅ Phase 6 | Faible |
 | Certificats | SR-AZ-1, SR-DOS, SR-LOG | Identifiant 128 bits, vérification publique limitée par IP et minimale, révocation admin journalisée et en ajout seul | `assessment.e2e-spec.ts`, `assessment.spec.ts` | ✅ Phase 6 | Faible |
 | Abus de la recherche | SR-DOS | Limite par IP, longueur de requête et nombre de résultats bornés | `learning.e2e-spec.ts` | ✅ Phase 5 | Faible |
-| Prompt injection | SR-AI | Cloisonnement du contexte | à écrire | Phase 7 | — |
+| Prompt injection | SR-AI | Extraits encadrés comme données, aucun outil, sorties sans lien ni HTML, citations vérifiées | `test_service.py`, `ai.e2e-spec.ts`, `ai.test.ts` | ✅ Phase 7 | Moyen (intrinsèque) |
+| Fuite par l'assistant, conversations et brouillons d'autrui | SR-AI, SR-AZ-2 | Droits en SQL avant l'appel au modèle, 404 pour l'objet d'autrui | `ai.e2e-spec.ts` | ✅ Phase 7 | Faible |
+| Consommation IA | SR-AI, SR-DOS | Quotas atomiques, budget mensuel, délais, interrupteur | `ai.e2e-spec.ts` | ✅ Phase 7 | Faible |

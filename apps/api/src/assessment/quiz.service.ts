@@ -694,6 +694,26 @@ export class QuizService {
     };
   }
 
+  /** Leçons à revoir dans un cours : questions manquées de la dernière tentative corrigée de chaque quiz. */
+  async lessonsToReview(auth: AuthContext, courseId: string): Promise<string[]> {
+    const attempts = await this.db.quizAttempt.findMany({
+      where: { userId: auth.userId, status: 'GRADED', quiz: { courseId } },
+      orderBy: { number: 'desc' },
+      distinct: ['quizId'],
+      select: { snapshot: true, responses: { select: { itemKey: true, points: true } } },
+    });
+    const missed = new Map<string, number>();
+    for (const attempt of attempts) {
+      const points = new Map(attempt.responses.map((r) => [r.itemKey, r.points ?? 0]));
+      for (const item of (attempt.snapshot as unknown as AttemptSnapshot).items) {
+        const lost = item.points - (points.get(item.key) ?? 0);
+        if (item.lessonId && lost > 0)
+          missed.set(item.lessonId, (missed.get(item.lessonId) ?? 0) + lost);
+      }
+    }
+    return [...missed].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  }
+
   // --- Correction manuelle (équipe du cours) ----------------------------------------------------------------------
 
   async listAttempts(auth: AuthContext, quizId: string, status?: string) {

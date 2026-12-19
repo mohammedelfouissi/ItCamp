@@ -106,13 +106,20 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY requis}
       CLAMAV_HOST: clamav
       CLAMAV_PORT: 3310
+      # Assistant IA facultatif (profil « ai ») : vide = désactivé, le reste fonctionne sans lui.
+      AI_SERVICE_URL: ${AI_DOCKER_URL:-}
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-}
+      AI_MAX_DISTANCE: ${AI_MAX_DISTANCE:-0.4}
+      AI_DAILY_REQUESTS_PER_USER: ${AI_DAILY_REQUESTS_PER_USER:-40}
+      AI_DAILY_TOKENS_PER_USER: ${AI_DAILY_TOKENS_PER_USER:-150000}
+      AI_MONTHLY_TOKEN_BUDGET: ${AI_MONTHLY_TOKEN_BUDGET:-5000000}
     ports: ['127.0.0.1:${API_PORT:-4000}:4000']
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
       seaweedfs: { condition: service_healthy }
-    networks: [backend, frontend]
+    networks: [backend, frontend, ai]
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -152,13 +159,20 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY requis}
       CLAMAV_HOST: clamav
       CLAMAV_PORT: 3310
+      # Assistant IA facultatif (profil « ai ») : vide = désactivé, le reste fonctionne sans lui.
+      AI_SERVICE_URL: ${AI_DOCKER_URL:-}
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-}
+      AI_MAX_DISTANCE: ${AI_MAX_DISTANCE:-0.4}
+      AI_DAILY_REQUESTS_PER_USER: ${AI_DAILY_REQUESTS_PER_USER:-40}
+      AI_DAILY_TOKENS_PER_USER: ${AI_DAILY_TOKENS_PER_USER:-150000}
+      AI_MONTHLY_TOKEN_BUDGET: ${AI_MONTHLY_TOKEN_BUDGET:-5000000}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       seaweedfs: { condition: service_healthy }
       clamav: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
-    networks: [backend]
+    networks: [backend, ai]
     read_only: true
     tmpfs: ['/tmp:size=4g']
     cap_drop: [ALL]
@@ -232,12 +246,49 @@ services:
     deploy:
       resources: { limits: { cpus: '1.0', memory: 512m } }
 
+  # Service IA interne (Phase 7, ADR-0013). Réseau dédié : aucun accès à PostgreSQL, Redis ni au stockage.
+  ai-service:
+    <<: *hardening
+    profiles: [ai]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/ai/Dockerfile
+    environment:
+      AI_ENVIRONMENT: ${NODE_ENV:-development}
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-}
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      AI_OLLAMA_URL: http://ollama:11434
+      AI_OLLAMA_CHAT_MODEL: ${AI_OLLAMA_CHAT_MODEL:-gemma3:4b}
+      AI_GEMINI_API_KEY: ${AI_GEMINI_API_KEY:-}
+      AI_GEMINI_CHAT_MODEL: ${AI_GEMINI_CHAT_MODEL:-gemini-3.5-flash-lite}
+    # 127.0.0.1 uniquement, pour une API lancée hors Docker.
+    ports: ['127.0.0.1:${AI_PORT:-8000}:8000']
+    networks: [ai]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    deploy:
+      resources: { limits: { cpus: '1.0', memory: 512m } }
+
+  # Option : modèles locaux (AI_PROVIDER=ollama), pour une machine puissante. Aucun port publié.
+  ollama:
+    <<: *hardening
+    profiles: [ai-local]
+    image: ollama/ollama:0.40.24
+    volumes: [ollama-data:/root/.ollama]
+    networks: [ai]
+    cap_drop: [ALL]
+    deploy:
+      resources: { limits: { cpus: '4.0', memory: 6g } }
+
 networks:
   backend:
   frontend:
+  ai:
 
 volumes:
   postgres-data:
   redis-data:
   seaweedfs-data:
   clamav-data:
+  ollama-data:

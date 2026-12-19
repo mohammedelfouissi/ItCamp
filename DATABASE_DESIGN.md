@@ -205,10 +205,14 @@ validée par un schéma strict (`@itcamp/content`) ; la vue envoyée à l'appren
 - `certificate_settings` (une ligne par cours) ; `certificates (user_id, course_id)` UNIQUE, `public_code`
   UNIQUE au format `^[A-Z2-7]{26}$` (128 bits aléatoires), nom et titre du cours figés à la délivrance.
 
-## 6. IA (Phase 7)
+## 6. IA (Phase 7, ADR-0013)
 
-`ai_documents` (source, version, `visibility`, `course_id`) → `document_chunks` (texte, position, ACL dénormalisée) →
-`embeddings` (`vector(768)` configurable, index HNSW). `ai_usage_records` pour quotas et coûts.
+- `ai_chunks` : passages des leçons publiées (publication, cours, leçon, position, section, texte, empreinte),
+  `embedding vector` nullable (CHECK : 768 dimensions, modèle renseigné si et seulement si le vecteur existe), index
+  HNSW d'expression. Les droits ne sont pas copiés : ils sont vérifiés à chaque requête.
+- `ai_conversations` et `ai_messages` : privés, supprimables par leur auteur et supprimés avec son compte ; sources en JSON.
+- `ai_drafts` : questions et flashcards générées, en attente d'une décision humaine (CHECK sur la date de décision).
+- `ai_usage_records` : jetons et durées pour les quotas et le budget, sans aucun texte.
 
 ## 7. Index prévus (extrait)
 

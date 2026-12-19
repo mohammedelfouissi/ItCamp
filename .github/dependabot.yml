@@ -18,6 +18,13 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
   - package-ecosystem: docker
-    directories: [/infrastructure/docker/api, /infrastructure/docker/web]
+    directories: [/infrastructure/docker/api, /infrastructure/docker/web, /infrastructure/docker/ai]
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+  - package-ecosystem: uv
+    directory: /apps/ai-service
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

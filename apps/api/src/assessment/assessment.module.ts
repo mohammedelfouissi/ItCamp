@@ -31,5 +31,6 @@ import { StatsService } from './stats.service';
     CertificateService,
     StatsService,
   ],
+  exports: [AssessmentAccess, QuizService, FlashcardService],
 })
 export class AssessmentModule {}

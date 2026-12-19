@@ -6,6 +6,9 @@ import { defineConfig, devices } from '@playwright/test';
  * (PW_CHANNEL=chrome par défaut sous Windows, profil temporaire) ; en CI, Chromium installé par Playwright.
  */
 const channel = process.env.PW_CHANNEL ?? (process.platform === 'win32' ? 'chrome' : undefined);
+// Assistant IA : doublure déterministe du service (scripts/ai-stub.mjs), aucun modèle ni appel externe.
+const AI_PORT = '8765';
+const AI_TOKEN = 'jeton-interne-de-test-playwright-0123456789';
 const API_URL = 'http://localhost:4000/api/v1';
 
 export default defineConfig({
@@ -23,6 +26,12 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: `node ../../scripts/ai-stub.mjs ${AI_PORT}`,
+      url: `http://127.0.0.1:${AI_PORT}/health/live`,
+      reuseExistingServer: !process.env.CI,
+      env: { AI_INTERNAL_TOKEN: AI_TOKEN },
+    },
+    {
       command: 'node --env-file-if-exists=../../.env ../api/dist/main.js',
       url: `${API_URL}/health/ready`,
       reuseExistingServer: !process.env.CI,
@@ -33,6 +42,10 @@ export default defineConfig({
         RATE_LIMIT_REGISTER_PER_IP_HOUR: '1000',
         RATE_LIMIT_LOGIN_PER_IP: '1000',
         LOG_LEVEL: 'warn',
+        AI_SERVICE_URL: `http://127.0.0.1:${AI_PORT}`,
+        AI_INTERNAL_TOKEN: AI_TOKEN,
+        AI_MAX_DISTANCE: '0.6',
+        AI_MONTHLY_TOKEN_BUDGET: '1000000000',
       },
     },
     {

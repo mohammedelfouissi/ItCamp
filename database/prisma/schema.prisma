@@ -79,6 +79,9 @@ model User {
   certificateRevocations  CertificateRevocation[]
   certificateSettings     CertificateSetting[]
   authoredQuestions       Question[]
+  aiConversations         AiConversation[]
+  aiDrafts                AiDraft[]
+  aiUsage                 AiUsageRecord[]
 
   @@index([status])
   @@map("users")
@@ -409,6 +412,7 @@ model Course {
   decks              FlashcardDeck[]
   certificates       Certificate[]
   certificateSetting CertificateSetting?
+  aiDrafts           AiDraft[]
 
   @@index([ownerId])
   @@index([status])
@@ -512,6 +516,7 @@ model CoursePublication {
   course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
   createdBy       User?            @relation("PublicationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   searchDocuments SearchDocument[]
+  aiChunks        AiChunk[]
 
   @@unique([courseId, number])
   @@index([courseId, liveFrom(sort: Desc)])
@@ -1212,4 +1217,151 @@ model CertificateRevocation {
   revokedBy   User?       @relation(fields: [revokedById], references: [id], onDelete: SetNull)
 
   @@map("certificate_revocations")
+}
+
+// --- Phase 7 : assistant IA (ADR-0013) ----------------------------------------------------------------------------
+
+/// Passage d'une leçon publiée, indexé pour la recherche sémantique. Les droits ne sont pas copiés ici : ils sont
+/// vérifiés à chaque requête sur le cours et l'inscription.
+model AiChunk {
+  id             String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  publicationId  String                 @map("publication_id") @db.Uuid
+  courseId       String                 @map("course_id") @db.Uuid
+  lessonId       String                 @map("lesson_id") @db.Uuid
+  position       Int
+  heading        String?                @db.VarChar(200)
+  blockId        String?                @map("block_id") @db.VarChar(40)
+  text           String
+  contentHash    String                 @map("content_hash") @db.Char(64)
+  /// 768 dimensions (CHECK) ; NULL tant que le passage n'est pas indexé.
+  embedding      Unsupported("vector")?
+  embeddingModel String?                @map("embedding_model") @db.VarChar(120)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  publication CoursePublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@unique([publicationId, lessonId, position])
+  @@index([courseId])
+  @@map("ai_chunks")
+}
+
+model AiConversation {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  title       String   @db.VarChar(160)
+  /// Portée facultative (slugs revérifiés à chaque question).
+  courseSlug  String?  @map("course_slug") @db.VarChar(80)
+  lessonSlug  String?  @map("lesson_slug") @db.VarChar(80)
+  courseTitle String?  @map("course_title") @db.VarChar(160)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AiMessage[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("ai_conversations")
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+}
+
+enum AiMode {
+  ASK
+  SUMMARY
+  EXERCISES
+  EXPLAIN_ERROR
+  REVISION_PLAN
+}
+
+model AiMessage {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String        @map("conversation_id") @db.Uuid
+  position       Int
+  role           AiMessageRole
+  mode           AiMode
+  content        String
+  /// Sources citées : [{ ref, courseSlug, courseTitle, lessonSlug, lessonTitle, heading, blockId }].
+  sources        Json          @default("[]")
+  /// Faux : aucune information suffisante dans les cours accessibles.
+  sufficient     Boolean       @default(true)
+  /// Vrai : contenu trop long, seul le début a été transmis au modèle.
+  partial        Boolean       @default(false)
+  model          String?       @db.VarChar(120)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, position])
+  @@map("ai_messages")
+}
+
+enum AiDraftKind {
+  QUESTION
+  FLASHCARD
+}
+
+enum AiDraftStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+/// Brouillon généré : n'entre dans la banque de questions ou un deck qu'après une décision humaine (FR-AI-2).
+model AiDraft {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String        @map("owner_id") @db.Uuid
+  courseId    String        @map("course_id") @db.Uuid
+  lessonId    String        @map("lesson_id") @db.Uuid
+  lessonTitle String        @map("lesson_title") @db.VarChar(160)
+  kind        AiDraftKind
+  payload     Json
+  status      AiDraftStatus @default(PENDING)
+  model       String        @db.VarChar(120)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt   DateTime?     @map("decided_at") @db.Timestamptz(3)
+
+  owner  User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, kind, status, createdAt])
+  @@index([courseId])
+  @@map("ai_drafts")
+}
+
+enum AiOperation {
+  CHAT
+  GENERATE
+  EMBED
+}
+
+enum AiUsageStatus {
+  RESERVED
+  DONE
+  FAILED
+}
+
+/// Consommation : sert aux quotas par utilisateur et au budget mensuel. Aucun texte n'y est conservé.
+model AiUsageRecord {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// NULL pour l'indexation des cours, ou si le compte est supprimé.
+  userId       String?       @map("user_id") @db.Uuid
+  operation    AiOperation
+  status       AiUsageStatus @default(RESERVED)
+  provider     String        @db.VarChar(40)
+  model        String        @db.VarChar(120)
+  /// Estimation réservée avant l'appel, remplacée par la consommation réelle.
+  tokens       Int
+  inputTokens  Int           @default(0) @map("input_tokens")
+  outputTokens Int           @default(0) @map("output_tokens")
+  durationMs   Int?          @map("duration_ms")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("ai_usage_records")
 }

@@ -1,4 +1,4 @@
-# CI ItCamp — Phases 1-6 : installation reproductible, lint, typecheck, tests (unitaires + e2e sur vrais services),
+# CI ItCamp — Phases 1-7 : installation reproductible, lint, typecheck, tests (unitaires + e2e sur vrais services),
 # build, analyse des dépendances, détection de secrets, SAST, construction et scan des images.
 name: CI
 
@@ -122,6 +122,22 @@ jobs:
       - name: Audit des dépendances (bloquant sur critique)
         run: pnpm audit --prod --audit-level critical
 
+  ai-service:
+    name: Service IA (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/ai-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Installation reproductible (uv.lock)
+        run: pipx install uv==0.14.0 && uv sync --frozen --python 3.13
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen ruff format --check .
+      - run: uv run --frozen mypy itcamp_ai tests
+      - run: uv run --frozen pytest -q
+
   secrets:
     name: Détection de secrets (Gitleaks)
     runs-on: ubuntu-latest
@@ -160,7 +176,7 @@ jobs:
     name: Images Docker + scan Trivy + SBOM
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: quality
+    needs: [quality, ai-service]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build API
@@ -169,6 +185,8 @@ jobs:
         run: docker build -f infrastructure/docker/api/Dockerfile --target worker -t itcamp-worker:ci .
       - name: Build web
         run: docker build -f infrastructure/docker/web/Dockerfile -t itcamp-web:ci .
+      - name: Build service IA
+        run: docker build -f infrastructure/docker/ai/Dockerfile -t itcamp-ai:ci .
       - name: Scan Trivy (bloquant sur CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -190,6 +208,14 @@ jobs:
         with:
           scan-type: image
           image-ref: itcamp-web:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Scan Trivy service IA
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: itcamp-ai:ci
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: '1'

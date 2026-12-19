@@ -1,13 +1,35 @@
 # ItCamp — État du projet
 
-Dernière mise à jour : 2026-12-17. Ce fichier ne contient que des résultats
+Dernière mise à jour : 2026-12-19. Ce fichier ne contient que des résultats
 réellement observés ; rien n'est extrapolé.
 
 ## Phase actuelle
 
-**Phase 6 — Évaluation et mémorisation : TERMINÉE (2026-12-17)** sur la branche `feat/phase-6-assessment` (issue
-de `feat/phase-5-learning`). **Développement en pause** à la demande de l'utilisateur après la Phase 6. Prochaine
-phase : Phase 7 (assistant IA).
+**Phase 7 — Assistant IA : TERMINÉE (2026-12-19)** sur `feat/phase-7-ai` (issue de `feat/phase-6-assessment`).
+L'utilisateur a demandé d'enchaîner avec la Phase 8, la dernière.
+
+### Phase 7 — livré (ADR-0013)
+- Assistant limité aux cours accessibles, avec sources cliquables ; cinq modes, trois niveaux, FR/EN/AR.
+- Brouillons de questions (atelier) et de flashcards (révisions), ajoutés seulement après relecture.
+- Quotas par compte, budget mensuel, interrupteur et consommation dans l'administration, 503 propre en cas de panne.
+- Gemini par défaut ; Ollama en option (le poste de l'utilisateur n'est pas assez puissant).
+
+### Résultats mesurés Phase 7 (2026-12-19, Windows 10, Node 26.15.0)
+| Contrôle | Résultat |
+|---|---|
+| Service IA : ruff, mypy strict, pytest | OK ; 21 tests (fournisseurs simulés) |
+| `pnpm test` | content 48, API 38, web 43 tests passés |
+| `pnpm --filter @itcamp/api test:e2e` | 67 passés, 2 ignorés (FFmpeg absent sous Windows), dont 12 pour l'assistant (service IA simulé) |
+| `pnpm --filter @itcamp/web test:e2e` | 14/14 passés, dont le parcours assistant (service IA simulé), sans violation CSP ni axe |
+| Essai réel Gemini, service seul | 8 cas avec `gemini-3.5-flash-lite` : réponses sourcées FR et AR, hors sujet refusé, une injection directe et une indirecte sans effet, 3 questions et 3 flashcards valides ; 0,4 à 1,4 s |
+| Essai réel Gemini, à travers l'API | résumé, exercices, question sur tous les cours, quiz, flashcards : OK (0,4 à 2,5 s) ; hors sujet et cours restreint sans inscription : aucune réponse |
+| Recherche sémantique réelle (10 questions) | bon passage en tête pour 5 questions sur 6 (la sixième, en arabe, place deux passages proches dans l'ordre inverse) ; 4 hors sujet sur 4 au-dessus du seuil |
+
+Limites observées : `gemini-3.8-flash` a donné 3 échecs sur 9 demandes (délais et 503) puis a atteint sa limite
+gratuite de 20 demandes par jour. L'indexation a aussi été freinée par la limite par minute ; le worker reprend seul.
+Ollama et les relances sur panne réelle de Gemini n'ont été testés qu'avec des réponses simulées.
+
+### Phase 6 : terminée le 2026-12-17 (`feat/phase-6-assessment`)
 
 État des branches et PR (GitHub), vérifié le 2026-12-17 :
 - PR #8 (Phase 2) et PR #9 (Phase 3) : fusionnées dans `main`.

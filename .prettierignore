@@ -7,3 +7,4 @@ coverage
 *.md
 *.yml
 *.yaml
+apps/ai-service

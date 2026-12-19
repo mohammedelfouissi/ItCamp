@@ -105,6 +105,22 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 | P6-13 | Limite par IP de la vérification publique : transmettre l'IP du visiteur quand la page est rendue par le serveur web (aujourd'hui l'IP vue est celle du serveur web, limite partagée) | 2 | TODO |
 | P6-14 | Exécution de code des exercices dans un bac à sable (ADR-0007), génération de cartes par IA (Phase 7) | — | TODO |
 
+## Phase 7 — Assistant IA
+
+| ID | Élément | Pts | Statut |
+|----|---------|-----|--------|
+| P7-01 | Service FastAPI interne, fournisseurs Gemini et Ollama, secret partagé, délais et relances bornés | 8 | DONE |
+| P7-02 | Index pgvector tenu par la transaction de publication, vecteurs calculés par le worker, reprise des anciens cours | 8 | DONE |
+| P7-03 | Assistant : question, résumé, exercices, explication d'erreur, plan de révision selon les erreurs réelles, niveau, sources | 8 | DONE |
+| P7-04 | Droits vérifiés avant l'appel au modèle, conversations privées et supprimables | 5 | DONE |
+| P7-05 | Brouillons de questions et de flashcards soumis à relecture | 5 | DONE |
+| P7-06 | Quotas, budget mensuel, interrupteur administrateur, consommation agrégée | 5 | DONE |
+| P7-07 | Web FR/EN/AR : page Assistant, panneau de leçon, relecture, administration | 8 | DONE |
+| P7-08 | Recommandation de cours dédiée (aujourd'hui : les sources citées renvoient aux cours) | 3 | TODO |
+| P7-09 | Transcription des vidéos et indexation des sous-titres | 8 | TODO |
+| P7-10 | Jeu d'évaluation du RAG avec de vrais cours, recalibrage de `AI_MAX_DISTANCE` | 5 | TODO |
+| P7-11 | Exclure un cours de l'indexation par un fournisseur externe | 3 | TODO |
+
 ## Chaîne logicielle (transverse)
 
 | ID | Élément | Pts | Statut |

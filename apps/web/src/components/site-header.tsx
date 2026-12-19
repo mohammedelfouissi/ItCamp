@@ -73,6 +73,13 @@ export async function SiteHeader({ session }: { session: SessionState }) {
                   </Link>
                 </li>
               ) : null}
+              {user?.permissions.includes('ai:use') ? (
+                <li>
+                  <Link href="/assistant" className={NAV_LINK}>
+                    {t('assistant')}
+                  </Link>
+                </li>
+              ) : null}
               {canStudio ? (
                 <li>
                   <Link href="/studio" className={NAV_LINK}>

@@ -3,6 +3,7 @@
 import { DIFFICULTIES, QUESTION_TYPES, type Difficulty, type QuestionType } from '@itcamp/content';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
+import { QuestionDrafts } from '@/components/ai/question-drafts';
 import { Alert, Button, useErrorMessage } from '@/components/ui/form';
 import { SPEC_TEMPLATES } from '@/lib/assessment';
 import { apiRequest, type ApiError } from '@/lib/client-api';
@@ -138,6 +139,11 @@ export function QuestionBank({ courseId, lessons }: { courseId: string; lessons:
         </label>
       </div>
       {error ? <Alert tone="error">{errorMessage(error)}</Alert> : null}
+      <QuestionDrafts
+        courseId={courseId}
+        lessons={lessons}
+        onAccepted={() => setVersion((v) => v + 1)}
+      />
 
       {draft ? (
         <form

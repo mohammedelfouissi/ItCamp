@@ -141,6 +141,8 @@ Les ADR complets sont dans [docs/architecture/adr](docs/architecture/adr).
 | 0006 | Vitest partout (NestJS 12 est ESM-only), Playwright pour E2E |
 | 0007 | Exécution de code des apprenants désactivée par défaut |
 | 0008 | Recherche PostgreSQL FTS + pg_trgm, pgvector pour le sémantique |
+| 0009 à 0012 | Éditeur par blocs ; médias ; visibilités et index de recherche ; évaluations et certificats |
+| 0013 | Assistant IA : droits et quotas dans l'API, modèle sans accès aux données |
 
 ## 7. Environnements
 
@@ -155,7 +157,7 @@ Les ADR complets sont dans [docs/architecture/adr](docs/architecture/adr).
 
 | Dépendance indisponible | Comportement |
 |-------------------------|--------------|
-| ai-service / LLM | Les endpoints `/ai` renvoient 503 `problem+json` ; l'UI masque l'assistant et l'indique |
+| ai-service / LLM | Les endpoints `/ai` renvoient 503 `problem+json` ; le panneau des leçons disparaît si l'assistant est désactivé, sinon un message l'indique |
 | Worker / FFmpeg | Les nouvelles vidéos restent `PENDING` ; les vidéos `AVAILABLE` restent lisibles |
 | Redis | Readiness KO → l'instance sort du load balancer ; pas de repli silencieux sur une session non vérifiée |
 | ClamAV | Les fichiers restent en quarantaine (fail closed) |

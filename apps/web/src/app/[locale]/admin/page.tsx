@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { AiAdminPanel } from '@/components/ai/ai-admin';
 import { AuditPanel, UsersPanel } from '@/components/admin/admin-panels';
 import { CertificateRevokePanel } from '@/components/admin/certificate-revoke';
 import { Link } from '@/i18n/navigation';
@@ -14,7 +15,8 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
   const canReadUsers = user.permissions.includes('user:read');
   const canReadAudit = user.permissions.includes('audit:read');
   const canRevoke = user.permissions.includes('certificate:revoke');
-  if (!canReadUsers && !canReadAudit && !canRevoke) notFound();
+  const canManageAi = user.permissions.includes('ai:manage');
+  if (!canReadUsers && !canReadAudit && !canRevoke && !canManageAi) notFound();
   const t = await getTranslations('Admin');
   return (
     <main id="main" className="mx-auto max-w-6xl space-y-6 px-4 py-12 sm:px-6">
@@ -34,6 +36,7 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
         />
       ) : null}
       {canRevoke ? <CertificateRevokePanel /> : null}
+      {canManageAi ? <AiAdminPanel /> : null}
       {canReadAudit ? <AuditPanel /> : null}
     </main>
   );

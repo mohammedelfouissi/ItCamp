@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common'
 import { blocksToPlainText, inlineToPlain } from '@itcamp/content';
 import type { Prisma } from '@itcamp/database';
 import { PrismaService } from '../database/prisma.service';
+import { createAiChunks } from '../ai/chunks';
 import type { CourseSnapshot } from './snapshot';
 
 type Tx = Prisma.TransactionClient;
@@ -58,8 +59,19 @@ export async function indexPublication(
 ): Promise<void> {
   await tx.searchDocument.deleteMany({ where: { publicationId } });
   await tx.searchDocument.createMany({ data: searchDocumentsOf(publicationId, snapshot) });
+  await createAiChunks(tx, publicationId, snapshot);
   await tx.$executeRaw`
     DELETE FROM search_documents d
+    USING course_publications p
+    WHERE d.publication_id = p.id
+      AND p.course_id = ${snapshot.course.id}::uuid
+      AND p.number < (
+        SELECT COALESCE(MAX(number), 0) FROM course_publications
+        WHERE course_id = ${snapshot.course.id}::uuid AND live_from <= now()
+      )`;
+  // Passages de l'assistant IA : même règle, seule la publication en ligne (et une éventuelle programmée) reste.
+  await tx.$executeRaw`
+    DELETE FROM ai_chunks d
     USING course_publications p
     WHERE d.publication_id = p.id
       AND p.course_id = ${snapshot.course.id}::uuid

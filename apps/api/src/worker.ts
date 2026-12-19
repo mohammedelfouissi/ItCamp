@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { Queue, Worker, type Job } from 'bullmq';
 import { Logger } from 'nestjs-pino';
+import { AiIndexService } from './ai/ai-index.service';
 import { APP_CONFIG } from './config/config.module';
 import type { AppConfig } from './config/env.schema';
 import { MediaProcessorService } from './media/media-processor.service';
@@ -10,6 +11,8 @@ import { StorageService } from './media/storage.service';
 import { WorkerModule } from './worker.module';
 
 type JobName = 'scan' | 'transcode' | 'cleanup';
+
+const AI_QUEUE = 'ai-index';
 
 /** Worker des médias (BullMQ) : analyse antivirus, vérification du type réel, transcodage HLS, nettoyage. */
 async function bootstrap(): Promise<void> {
@@ -51,7 +54,29 @@ async function bootstrap(): Promise<void> {
   );
   logger.log({ concurrency: config.WORKER_CONCURRENCY }, 'Worker médias démarré');
 
+  // Assistant IA (facultatif) : calcule chaque minute les embeddings manquants, sans bloquer les médias.
+  const aiIndex = app.get(AiIndexService);
+  let aiWorker: Worker | undefined;
+  if (config.AI_SERVICE_URL) {
+    const aiQueue = new Queue(AI_QUEUE, { connection });
+    await aiQueue.upsertJobScheduler(
+      'index',
+      { every: 60 * 1000 },
+      { name: 'index', opts: { removeOnComplete: 100, removeOnFail: 100 } },
+    );
+    await aiQueue.close();
+    aiWorker = new Worker(AI_QUEUE, () => aiIndex.run(), {
+      connection,
+      concurrency: 1,
+      lockDuration: 5 * 60 * 1000,
+    });
+    aiWorker.on('failed', (_job, error) =>
+      logger.warn({ err: error.message }, 'Indexation IA en échec, nouvel essai dans une minute'),
+    );
+  }
+
   const stop = async () => {
+    await aiWorker?.close();
     await worker.close();
     await app.close();
     process.exit(0);
