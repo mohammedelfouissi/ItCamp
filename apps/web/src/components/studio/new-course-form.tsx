@@ -26,7 +26,11 @@ export function NewCourseForm() {
   };
 
   return (
-    <form onSubmit={(e) => void onSubmit(e)} className="flex flex-wrap items-end gap-3">
+    <form
+      method="post"
+      onSubmit={(e) => void onSubmit(e)}
+      className="flex flex-wrap items-end gap-3"
+    >
       <Field
         label={t('newCourseTitle')}
         name="title"

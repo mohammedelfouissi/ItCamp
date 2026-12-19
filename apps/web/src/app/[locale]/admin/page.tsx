@@ -33,6 +33,7 @@ export default async function AdminPage({ params }: { params: Promise<{ locale: 
           currentUserId={user.id}
           canAssignAdmin={user.permissions.includes('role:assign:admin')}
           canAssign={user.permissions.includes('role:assign:basic')}
+          canUpdate={user.permissions.includes('user:update')}
         />
       ) : null}
       {canRevoke ? <CertificateRevokePanel /> : null}

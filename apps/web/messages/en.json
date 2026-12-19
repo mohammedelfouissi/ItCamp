@@ -33,7 +33,7 @@
         "body": "Scheduled flashcards to retain what you learned over time."
       }
     },
-    "buildNotice": "The platform is under construction: accounts are available; the course catalogue will arrive in the next phases."
+    "browse": "Browse the catalogue"
   },
   "Status": {
     "title": "Service status",
@@ -210,7 +210,12 @@
     "target": "Target",
     "date": "Date",
     "system": "System",
-    "catalogLink": "Manage the catalog (domains, categories, tags, paths)"
+    "catalogLink": "Manage the catalog (domains, categories, tags, paths)",
+    "suspend": "Suspend",
+    "reactivate": "Reactivate",
+    "suspendUser": "Suspend {email}",
+    "reactivateUser": "Reactivate {email}",
+    "suspendConfirm": "Suspend {email}? Their sessions will be closed and sign-in refused until you reactivate the account."
   },
   "Errors": {
     "generic": "Something went wrong. Please try again.",
@@ -299,7 +304,9 @@
     "ai_nothing_to_review": "Nothing to review yet: take a quiz from this course first.",
     "ai_no_result": "No usable suggestion. Try again.",
     "ai_draft_decided": "This draft has already been handled.",
-    "ai_deck_required": "Choose a deck."
+    "ai_deck_required": "Choose a deck.",
+    "invalid_status_change": "This status change is not possible.",
+    "overloaded": "The service is very busy. Try again in a few seconds."
   },
   "Catalog": {
     "title": "Catalog",

@@ -33,6 +33,7 @@ export function CertificateRevokePanel() {
         {t('certificatesAdmin')}
       </h2>
       <form
+        method="post"
         className="flex flex-wrap items-end gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -76,6 +77,7 @@ export function CertificateRevokePanel() {
             </Alert>
           ) : (
             <form
+              method="post"
               className="space-y-2"
               onSubmit={async (e) => {
                 e.preventDefault();

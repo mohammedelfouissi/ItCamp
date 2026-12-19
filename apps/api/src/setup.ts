@@ -8,6 +8,7 @@ import { Logger } from 'nestjs-pino';
 import { ProblemDetailsFilter } from './common/problem-details.filter';
 import { APP_CONFIG } from './config/config.module';
 import type { AppConfig } from './config/env.schema';
+import { httpMetrics } from './observability/metrics';
 
 export const API_PREFIX = 'api';
 export const DOCS_PATH = `${API_PREFIX}/docs`;
@@ -27,6 +28,7 @@ export function configureApp(app: NestExpressApplication): INestApplication {
   // Ne faire confiance aux en-têtes X-Forwarded-* que derrière un proxy connu (SR-HTTP-7).
   express.set('trust proxy', config.TRUST_PROXY ? 1 : false);
 
+  app.use(httpMetrics);
   app.use(cookieParser());
   app.useBodyParser('json', { limit: config.HTTP_BODY_LIMIT });
   app.useBodyParser('urlencoded', { limit: config.HTTP_BODY_LIMIT, extended: false });

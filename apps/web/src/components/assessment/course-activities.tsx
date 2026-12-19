@@ -162,6 +162,7 @@ export function CourseActivities({
             </p>
           ) : cert.eligible ? (
             <form
+              method="post"
               className="flex flex-wrap items-end gap-2"
               onSubmit={async (event) => {
                 event.preventDefault();

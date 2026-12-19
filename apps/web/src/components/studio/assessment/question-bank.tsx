@@ -147,6 +147,7 @@ export function QuestionBank({ courseId, lessons }: { courseId: string; lessons:
 
       {draft ? (
         <form
+          method="post"
           className="space-y-3 rounded-lg border border-border bg-surface p-4"
           onSubmit={(e) => {
             e.preventDefault();

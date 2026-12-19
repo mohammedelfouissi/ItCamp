@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from 'react';
 import { Panel } from '@/components/account/account-panels';
 import { useReauth } from '@/components/account/reauth';
 import { Alert, Button, useErrorMessage } from '@/components/ui/form';
+import { TableScroll } from '@/components/ui/table-scroll';
 import { type ApiError, apiRequest } from '@/lib/client-api';
 
 const BASIC_ROLES = ['learner', 'instructor', 'editor'] as const;
@@ -49,6 +50,7 @@ function AddRole({
   if (available.length === 0) return null;
   return (
     <form
+      method="post"
       className="mt-2 flex items-center gap-1"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -80,10 +82,12 @@ function AddRole({
 export function UsersPanel({
   currentUserId,
   canAssign,
+  canUpdate,
   canAssignAdmin,
 }: {
   currentUserId: string;
   canAssign: boolean;
+  canUpdate: boolean;
   canAssignAdmin: boolean;
 }) {
   const t = useTranslations('Admin');
@@ -138,12 +142,26 @@ export function UsersPanel({
     );
   };
 
+  const setStatus = async (user: AdminUser) => {
+    setError(null);
+    const status = user.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    if (status === 'SUSPENDED' && !window.confirm(t('suspendConfirm', { email: user.email })))
+      return;
+    await reauth.run(
+      () => apiRequest('POST', `/admin/users/${user.id}/status`, { status }),
+      (result) => {
+        if (!result.ok) return setError(result.error);
+        setVersion((v) => v + 1);
+      },
+    );
+  };
+
   return (
     <Panel id="users-title" title={t('users')}>
       {error ? <Alert tone="error">{message(error)}</Alert> : null}
       {reauth.prompt}
       {page ? (
-        <div className="overflow-x-auto">
+        <TableScroll label={t('users')}>
           <table className="w-full min-w-[40rem] text-start text-sm">
             <thead className="border-b border-border text-muted">
               <tr>
@@ -180,6 +198,25 @@ export function UsersPanel({
                       {t.has(`statuses.${user.status}`)
                         ? t(`statuses.${user.status}`)
                         : user.status}
+                      {canUpdate &&
+                      user.id !== currentUserId &&
+                      (canAssignAdmin ||
+                        !user.roles.some((r) => (ADMIN_ROLES as readonly string[]).includes(r))) &&
+                      (user.status === 'ACTIVE' || user.status === 'SUSPENDED') ? (
+                        <Button
+                          variant="secondary"
+                          className="mt-2 min-h-8 px-2 py-1 text-xs"
+                          aria-label={t(
+                            user.status === 'ACTIVE' ? 'suspendUser' : 'reactivateUser',
+                            {
+                              email: user.email,
+                            },
+                          )}
+                          onClick={() => void setStatus(user)}
+                        >
+                          {t(user.status === 'ACTIVE' ? 'suspend' : 'reactivate')}
+                        </Button>
+                      ) : null}
                     </td>
                     <td className="py-2 pe-3">
                       <ul className="flex flex-wrap gap-1">
@@ -225,7 +262,7 @@ export function UsersPanel({
               })}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       ) : null}
       {page?.nextCursor ? (
         <Button
@@ -299,7 +336,7 @@ export function AuditPanel() {
         ) : null}
       </div>
       {page ? (
-        <div className="overflow-x-auto">
+        <TableScroll label={t('audit')}>
           <table className="w-full min-w-[36rem] text-sm">
             <thead className="border-b border-border text-muted">
               <tr>
@@ -334,7 +371,7 @@ export function AuditPanel() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       ) : null}
     </Panel>
   );

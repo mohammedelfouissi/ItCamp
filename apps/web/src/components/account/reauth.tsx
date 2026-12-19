@@ -57,6 +57,7 @@ function ReauthPrompt({
       </h3>
       <p className="mt-1 text-sm text-muted">{t('body')}</p>
       <form
+        method="post"
         className="mt-3 space-y-3"
         onSubmit={async (event) => {
           event.preventDefault();

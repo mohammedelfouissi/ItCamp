@@ -139,6 +139,11 @@ export const envSchema = z
      */
     AI_MAX_DISTANCE: z.coerce.number().min(0.05).max(2).default(0.4),
 
+    /** Port interne des métriques Prometheus (/metrics). Vide = désactivé. Ne jamais le publier. */
+    METRICS_PORT: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.coerce.number().int().min(1).max(65535).optional(),
+    ),
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(1),
   })
   .superRefine((env, ctx) => {

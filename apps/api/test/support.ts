@@ -14,6 +14,13 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/setup';
 
 loadEnv({ path: path.resolve(__dirname, '../../../.env'), quiet: true });
+// Tous les tests e2e utilisent le compte SQL restreint de l'application, comme en exploitation (ADR-0014).
+if (process.env.APP_DATABASE_PASSWORD && process.env.DATABASE_URL) {
+  const url = new URL(process.env.DATABASE_URL);
+  url.username = 'itcamp_app';
+  url.password = encodeURIComponent(process.env.APP_DATABASE_PASSWORD);
+  process.env.DATABASE_URL = url.toString();
+}
 process.env.NODE_ENV = 'test';
 process.env.LOG_LEVEL = process.env.E2E_LOG_LEVEL ?? 'silent';
 process.env.LOG_PRETTY = 'false';
@@ -81,6 +88,13 @@ export class Client {
   private cookies = new Map<string, string>();
 
   constructor(private readonly app: NestExpressApplication) {}
+
+  /** Même navigateur (mêmes cookies), autre instance de l'API. */
+  on(app: NestExpressApplication): Client {
+    const other = new Client(app);
+    other.cookies = this.cookies;
+    return other;
+  }
 
   get csrf(): string {
     return this.cookies.get('itc_csrf') ?? '';

@@ -33,7 +33,7 @@
         "body": "Des flashcards planifiées pour retenir durablement ce qui a été appris."
       }
     },
-    "buildNotice": "La plateforme est en cours de construction : les comptes sont disponibles ; le catalogue de formations arrivera dans les prochaines phases."
+    "browse": "Parcourir le catalogue"
   },
   "Status": {
     "title": "État des services",
@@ -210,7 +210,12 @@
     "target": "Cible",
     "date": "Date",
     "system": "Système",
-    "catalogLink": "Gérer le catalogue (domaines, catégories, tags, parcours)"
+    "catalogLink": "Gérer le catalogue (domaines, catégories, tags, parcours)",
+    "suspend": "Suspendre",
+    "reactivate": "Réactiver",
+    "suspendUser": "Suspendre {email}",
+    "reactivateUser": "Réactiver {email}",
+    "suspendConfirm": "Suspendre {email} ? Ses sessions seront fermées et la connexion refusée jusqu’à la réactivation."
   },
   "Errors": {
     "generic": "Une erreur est survenue. Réessayez.",
@@ -299,7 +304,9 @@
     "ai_nothing_to_review": "Aucune notion à revoir : passez d’abord un quiz de ce cours.",
     "ai_no_result": "Aucune proposition exploitable. Réessayez.",
     "ai_draft_decided": "Ce brouillon a déjà été traité.",
-    "ai_deck_required": "Choisissez un deck."
+    "ai_deck_required": "Choisissez un deck.",
+    "invalid_status_change": "Ce changement de statut est impossible.",
+    "overloaded": "Le service est très sollicité. Réessayez dans quelques secondes."
   },
   "Catalog": {
     "title": "Catalogue",

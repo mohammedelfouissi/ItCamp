@@ -68,6 +68,7 @@ export function NotesPanel({
       </h2>
       <p className="text-xs text-muted">{t('notesPrivate')}</p>
       <form
+        method="post"
         className="space-y-3"
         onSubmit={async (event) => {
           event.preventDefault();
@@ -167,6 +168,7 @@ export function NotesPanel({
               </p>
               {editing?.id === note.id ? (
                 <form
+                  method="post"
                   className="space-y-2"
                   onSubmit={async (event) => {
                     event.preventDefault();

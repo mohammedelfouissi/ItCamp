@@ -18,12 +18,17 @@ if (existsSync(target) && !force) {
 const secret = (bytes = 24) => randomBytes(bytes).toString('base64url');
 const pg = secret();
 const redis = secret();
+const app = secret();
 
 const content = readFileSync(path.join(root, '.env.example'), 'utf8')
   .replace(/^POSTGRES_PASSWORD=.*$/m, `POSTGRES_PASSWORD=${pg}`)
   .replace(/^(DATABASE_URL=postgresql:\/\/itcamp:)[^@]*/m, (_m, p1) => `${p1}${pg}`)
+  .replace(/^APP_DATABASE_PASSWORD=.*$/m, `APP_DATABASE_PASSWORD=${app}`)
+  .replace(/^GRAFANA_ADMIN_PASSWORD=.*$/m, `GRAFANA_ADMIN_PASSWORD=${secret(18)}`)
+  .replace(/^BACKUP_PASSPHRASE=.*$/m, `BACKUP_PASSPHRASE=${secret(36)}`)
   .replace(/^REDIS_PASSWORD=.*$/m, `REDIS_PASSWORD=${redis}`)
   .replace(/^(REDIS_URL=redis:\/\/:)[^@]*/m, (_m, p1) => `${p1}${redis}`)
+  .replace(/^S3_SECRET_ACCESS_KEY=.*$/m, `S3_SECRET_ACCESS_KEY=${secret()}`)
   .replace(/^SESSION_SECRET=.*$/m, `SESSION_SECRET=${secret(48)}`)
   .replace(/^MFA_ENCRYPTION_KEY=.*$/m, `MFA_ENCRYPTION_KEY=${randomBytes(32).toString('base64')}`);
 

@@ -93,6 +93,19 @@ describe('ProblemDetailsFilter', () => {
     expect(res.body?.title).toBe('Payload Too Large');
   });
 
+  it('base saturée : 503 avec Retry-After, pas une erreur 500', () => {
+    const { host, res } = createHost();
+    filter.catch(
+      Object.assign(new Error('Unable to start a transaction in the given time.'), {
+        code: 'P2028',
+      }),
+      host,
+    );
+    expect(res.statusCode).toBe(503);
+    expect(res.body?.code).toBe('overloaded');
+    expect(res.headers['Retry-After']).toBe('5');
+  });
+
   it('expose un code stable et l en-tête Retry-After pour le rate limiting', () => {
     const { host, res } = createHost();
     filter.catch(new TooManyRequestsException(42), host);

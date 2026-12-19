@@ -245,10 +245,13 @@ export class LearningService {
         progress: { select: { lessonId: true, status: true } },
       },
     });
+    const publications = await this.catalog.livePublications(
+      enrollments.filter((e) => !e.course.withdrawnAt).map((e) => e.courseId),
+    );
     const items = [];
     let completedLessons = 0;
     for (const e of enrollments) {
-      const live = e.course.withdrawnAt ? null : await this.catalog.liveSnapshotById(e.courseId);
+      const live = publications.get(e.courseId);
       if (!live) continue;
       const lessons = flatLessons(live.snapshot);
       const done = new Set(

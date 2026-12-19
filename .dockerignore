@@ -13,7 +13,6 @@ database/generated
 **/*.log
 docs
 tests
-infrastructure/backups
 **/.venv
 **/__pycache__
 **/.mypy_cache

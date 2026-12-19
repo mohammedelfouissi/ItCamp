@@ -68,6 +68,7 @@ export function QuizBuilder({ courseId }: { courseId: string }) {
   return (
     <div className="space-y-4">
       <form
+        method="post"
         className="flex flex-wrap items-end gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -198,6 +199,7 @@ function QuizSettings({
 
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();

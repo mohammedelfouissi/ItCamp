@@ -28,6 +28,7 @@ export default function proxy(request: NextRequest) {
   return response;
 }
 
+// Aucun fichier n'est servi à la racine : un chemin avec un point (/robots.txt) reçoit aussi la CSP de la page 404.
 export const config = {
-  matcher: '/((?!api|_next|_vercel|.*\\..*).*)',
+  matcher: '/((?!api|_next|_vercel).*)',
 };

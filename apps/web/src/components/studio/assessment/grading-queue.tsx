@@ -224,6 +224,7 @@ function AttemptGrader({ attemptId, onDone }: { attemptId: string; onDone: () =>
 
   return (
     <form
+      method="post"
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();

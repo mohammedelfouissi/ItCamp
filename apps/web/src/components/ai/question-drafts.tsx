@@ -107,6 +107,7 @@ export function QuestionDrafts({
         <>
           <AiNotice status={status} />
           <form
+            method="post"
             className="grid items-end gap-3 sm:grid-cols-4"
             onSubmit={(e) => {
               e.preventDefault();

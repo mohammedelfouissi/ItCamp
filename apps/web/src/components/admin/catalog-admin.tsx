@@ -138,7 +138,11 @@ export function CatalogAdmin({
                 </li>
               ))}
             </ul>
-            <form onSubmit={create(kind)} className="space-y-2 border-t border-border pt-3">
+            <form
+              method="post"
+              onSubmit={create(kind)}
+              className="space-y-2 border-t border-border pt-3"
+            >
               <Field
                 label={t('name')}
                 name="name"
@@ -306,6 +310,7 @@ export function CatalogAdmin({
           })}
         </ul>
         <form
+          method="post"
           className="grid gap-2 border-t border-border pt-3 md:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();

@@ -144,6 +144,7 @@ export function AssignmentPanel({ initial }: { initial: LearnerAssignment }) {
           <Alert tone="success">{t('workAccepted')}</Alert>
         ) : (
           <form
+            method="post"
             onSubmit={(e) => void submit(e)}
             className="space-y-4 rounded-lg border border-border bg-surface p-4"
           >

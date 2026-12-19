@@ -49,6 +49,7 @@ export function FavoritesBoard() {
   return (
     <div className="space-y-8">
       <form
+        method="post"
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();

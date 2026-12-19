@@ -32,7 +32,7 @@ RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @it
 FROM build AS migrate
 WORKDIR /repo/database
 USER node
-CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
+CMD ["sh", "-c", "pnpm exec prisma migrate deploy && node dist/scripts/app-role.js"]
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production

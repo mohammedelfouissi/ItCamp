@@ -52,6 +52,7 @@ export function CourseAccess({ courseId }: { courseId: string }) {
       </h2>
       <p className="text-sm text-muted">{t('accessHelp')}</p>
       <form
+        method="post"
         className="flex flex-wrap items-end gap-3"
         onSubmit={async (event) => {
           event.preventDefault();

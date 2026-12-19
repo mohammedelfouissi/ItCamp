@@ -203,7 +203,7 @@ export function CourseEditor({
         {course.transitions.length === 0 ? (
           <p className="text-sm text-muted">{t('noTransition')}</p>
         ) : (
-          <form className="space-y-3" onSubmit={(e) => e.preventDefault()}>
+          <form method="post" className="space-y-3" onSubmit={(e) => e.preventDefault()}>
             <label className="block text-sm font-medium">
               {t('comment')}
               <textarea name="comment" rows={2} maxLength={2000} className={INPUT} />
@@ -397,6 +397,7 @@ export function CourseEditor({
               </ol>
               {editable ? (
                 <form
+                  method="post"
                   className="flex flex-wrap items-end gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -422,6 +423,7 @@ export function CourseEditor({
         </ol>
         {editable ? (
           <form
+            method="post"
             className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
@@ -445,7 +447,12 @@ export function CourseEditor({
       </Section>
 
       <Section id="metadata-title" title={t('metadata')}>
-        <form className="grid gap-4 md:grid-cols-2" onSubmit={onMetadata} key={course.version}>
+        <form
+          method="post"
+          className="grid gap-4 md:grid-cols-2"
+          onSubmit={onMetadata}
+          key={course.version}
+        >
           <fieldset disabled={!editable || busy} className="contents">
             <Field
               label={t('fields.title')}

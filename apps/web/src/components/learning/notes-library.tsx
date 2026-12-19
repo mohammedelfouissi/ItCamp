@@ -102,6 +102,7 @@ export function NotesLibrary() {
               </p>
               {editing?.id === note.id ? (
                 <form
+                  method="post"
                   className="space-y-2"
                   onSubmit={async (event) => {
                     event.preventDefault();

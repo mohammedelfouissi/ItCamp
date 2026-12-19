@@ -5,7 +5,13 @@ import { defineConfig, devices } from '@playwright/test';
  * Prérequis : `pnpm build` (API et web). En local, le navigateur Chrome installé est utilisé
  * (PW_CHANNEL=chrome par défaut sous Windows, profil temporaire) ; en CI, Chromium installé par Playwright.
  */
-const channel = process.env.PW_CHANNEL ?? (process.platform === 'win32' ? 'chrome' : undefined);
+// PW_BROWSER=firefox ou webkit : mêmes tests sur les deux autres moteurs (NFR-13).
+const browserName = (process.env.PW_BROWSER ?? 'chromium') as 'chromium' | 'firefox' | 'webkit';
+const channel =
+  browserName === 'chromium'
+    ? (process.env.PW_CHANNEL ?? (process.platform === 'win32' ? 'chrome' : undefined))
+    : undefined;
+const device = { chromium: 'Desktop Chrome', firefox: 'Desktop Firefox', webkit: 'Desktop Safari' };
 // Assistant IA : doublure déterministe du service (scripts/ai-stub.mjs), aucun modèle ni appel externe.
 const AI_PORT = '8765';
 const AI_TOKEN = 'jeton-interne-de-test-playwright-0123456789';
@@ -21,7 +27,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3000',
     trace: 'off',
-    ...devices['Desktop Chrome'],
+    ...devices[device[browserName]],
+    browserName,
     ...(channel ? { channel } : {}),
   },
   webServer: [

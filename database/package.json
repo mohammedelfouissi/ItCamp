@@ -18,6 +18,7 @@
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "migrate:status": "prisma migrate status",
+    "app-role": "node dist/scripts/app-role.js",
     "seed": "node dist/seeds/seed.js"
   },
   "dependencies": {

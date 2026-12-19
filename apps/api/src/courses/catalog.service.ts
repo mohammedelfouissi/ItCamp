@@ -6,6 +6,16 @@ import { PrismaService } from '../database/prisma.service';
 import { notFound } from './course-access';
 import type { CatalogQueryDto } from './dto';
 import { outlineOf, type CourseSnapshot } from './snapshot';
+import { SnapshotCache, deepFreeze } from './snapshot-cache';
+
+/** Publication en ligne d'un cours. */
+export interface LivePublication {
+  snapshot: CourseSnapshot;
+  liveFrom: Date;
+  number: number;
+}
+
+const SNAPSHOT_CACHE_BYTES = 64 * 1024 * 1024;
 
 /** Cours en ligne résolu pour un visiteur : instantané servi, visibilité et éventuelle inscription. */
 export interface LiveCourse {
@@ -32,6 +42,8 @@ export function isActiveEnrollment(e: LiveCourse['enrollment']): boolean {
  */
 @Injectable()
 export class CatalogService {
+  private readonly cache = new SnapshotCache(SNAPSHOT_CACHE_BYTES);
+
   constructor(private readonly prisma: PrismaService) {}
 
   private liveWhere(now: Date, visibilities: CourseVisibility[]): Prisma.CourseWhereInput {
@@ -42,18 +54,54 @@ export class CatalogService {
     };
   }
 
-  private async latestSnapshot(courseId: string, now: Date) {
-    const pub = await this.prisma.client.coursePublication.findFirst({
-      where: { courseId, liveFrom: { lte: now } },
-      orderBy: { number: 'desc' },
-      select: { snapshot: true, liveFrom: true, number: true },
-    });
-    return pub ? { ...pub, snapshot: pub.snapshot as unknown as CourseSnapshot } : null;
+  /**
+   * Publication en ligne de chaque cours demandé, sans contrôle de visibilité (usage interne). Une seule requête
+   * pour toute la liste, plus une pour les instantanés absents du cache.
+   */
+  async livePublications(
+    courseIds: string[],
+    now = new Date(),
+  ): Promise<Map<string, LivePublication>> {
+    const result = new Map<string, LivePublication>();
+    if (courseIds.length === 0) return result;
+    const db = this.prisma.client;
+    const rows = await db.$queryRaw<
+      { id: string; courseId: string; number: number; liveFrom: Date }[]
+    >`
+      SELECT DISTINCT ON (course_id) id, course_id AS "courseId", number, live_from AS "liveFrom"
+      FROM course_publications
+      WHERE course_id = ANY(${courseIds}::uuid[]) AND live_from <= ${now}
+      ORDER BY course_id, number DESC`;
+    const found = new Map<string, CourseSnapshot>();
+    for (const { id } of rows) {
+      const cached = this.cache.get(id);
+      if (cached) found.set(id, cached);
+    }
+    const missing = rows.filter((r) => !found.has(r.id)).map((r) => r.id);
+    if (missing.length > 0) {
+      const loaded = await db.$queryRaw<{ id: string; snapshot: string }[]>`
+        SELECT id, snapshot::text AS snapshot FROM course_publications WHERE id = ANY(${missing}::uuid[])`;
+      for (const { id, snapshot } of loaded) {
+        const value = deepFreeze(JSON.parse(snapshot) as CourseSnapshot);
+        // Les chaînes JavaScript occupent jusqu'à deux octets par caractère.
+        this.cache.set(id, value, snapshot.length * 2);
+        found.set(id, value);
+      }
+    }
+    for (const { id, courseId, number, liveFrom } of rows) {
+      const snapshot = found.get(id);
+      if (snapshot) result.set(courseId, { snapshot, liveFrom, number });
+    }
+    return result;
   }
 
-  /** Dernier instantané en ligne d'un cours, sans contrôle de visibilité (usage interne). */
-  liveSnapshotById(courseId: string) {
+  /** Publication en ligne d'un cours, sans contrôle de visibilité (usage interne). */
+  liveSnapshotById(courseId: string): Promise<LivePublication | null> {
     return this.latestSnapshot(courseId, new Date());
+  }
+
+  private async latestSnapshot(courseId: string, now: Date): Promise<LivePublication | null> {
+    return (await this.livePublications([courseId], now)).get(courseId) ?? null;
   }
 
   async list(query: CatalogQueryDto) {
@@ -78,9 +126,13 @@ export class CatalogService {
         select: { id: true, visibility: true },
       }),
     ]);
+    const publications = await this.livePublications(
+      rows.map((r) => r.id),
+      now,
+    );
     const items = [];
     for (const row of rows) {
-      const live = await this.latestSnapshot(row.id, now);
+      const live = publications.get(row.id);
       if (!live) continue;
       const c = live.snapshot.course;
       items.push({
@@ -298,9 +350,13 @@ export class CatalogService {
           },
         })
       : [];
+    const publications = await this.livePublications(
+      path.courses.map((c) => c.courseId),
+      now,
+    );
     const byId = new Map<string, { slug: string } & Record<string, unknown>>();
     for (const { courseId, x, y } of path.courses) {
-      const live = await this.latestSnapshot(courseId, now);
+      const live = publications.get(courseId);
       if (!live) continue;
       const lessonCount = live.snapshot.modules.reduce((n, m) => n + m.lessons.length, 0);
       const mine = progress.find((p) => p.courseId === courseId);

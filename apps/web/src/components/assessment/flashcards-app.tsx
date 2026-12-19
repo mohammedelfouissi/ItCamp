@@ -117,6 +117,7 @@ export function FlashcardsApp() {
         </h2>
         {error ? <Alert tone="error">{errorMessage(error)}</Alert> : null}
         <form
+          method="post"
           className="flex flex-wrap items-end gap-2"
           onSubmit={async (event) => {
             event.preventDefault();
@@ -222,6 +223,7 @@ function DeckEditor({ deck, onBack }: { deck: Deck; onBack: () => void }) {
         </div>
       </div>
       <form
+        method="post"
         className="space-y-3 rounded-lg border border-border bg-surface p-4"
         onSubmit={async (event) => {
           event.preventDefault();
