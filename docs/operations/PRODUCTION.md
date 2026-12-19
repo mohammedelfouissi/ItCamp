@@ -39,11 +39,10 @@ restent actives.
 1. Générer un `.env` **neuf** sur le serveur (`node scripts/init-env.mjs`), jamais celui du poste de développement.
    Le garder lisible par le seul compte d'exploitation, ou utiliser un gestionnaire de secrets.
 2. CI verte sur le commit déployé. Sauvegarde faite et restaurée à blanc.
-3. Démarrer. `migrate` applique les migrations et met à jour le compte `itcamp_app`.
-4. Seed de référence (rôles, permissions) : `pnpm db:seed` avec le compte de migration.
-5. Créer le premier compte par l'inscription normale, puis lui donner le rôle (aucun compte par défaut) :
+3. Démarrer. `migrate` applique les migrations, crée les rôles et permissions, puis met à jour le compte `itcamp_app`.
+4. Créer le premier compte par l'inscription normale, puis lui donner le rôle (aucun compte par défaut) :
    `docker compose exec api node dist/cli/grant-role.js --email … --role super_admin --confirm`.
-6. Contrôler : connexion et MFA, envoi d'un média, certificat, en-têtes HTTPS, alertes reçues.
+5. Contrôler : connexion et MFA, envoi d'un média, certificat, en-têtes HTTPS, alertes reçues.
 
 ## Retour en arrière
 

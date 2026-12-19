@@ -48,5 +48,5 @@ docker run --rm --user root --network itcamp_frontend -v "$(hostpath "$OUT"):/za
   zap-baseline.py -t http://web:3000/fr -m 3 -r web.html -J web.json | tee "$OUT/web.txt" | grep -E '^(WARN|FAIL)|URLs' || true
 
 # La session était-elle encore valide à la fin ? Sinon l'analyse n'a vu que des 401.
-curl -fsS -b "$JAR" "$API/auth/me" >/dev/null && echo 'Session encore valide en fin d’analyse.'
+curl -fsS -b "$JAR" "$API/auth/me" >/dev/null && echo "Session encore valide en fin d'analyse."
 rm -f "$JAR"

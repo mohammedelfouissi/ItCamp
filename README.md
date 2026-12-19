@@ -11,7 +11,7 @@ Prérequis : Docker Desktop (ou Docker Engine + Compose v2), Node.js ≥ 22.12 p
 
 ```bash
 node scripts/init-env.mjs        # crée .env avec des secrets aléatoires locaux (n'écrase rien)
-docker compose up --build -d     # PostgreSQL, Redis, Mailpit, migrations, API, web
+docker compose up --build -d     # base, migrations et rôles, stockage, antivirus, API, worker, web
 ```
 
 | Service | URL locale |
@@ -22,6 +22,23 @@ docker compose up --build -d     # PostgreSQL, Redis, Mailpit, migrations, API, 
 | Mailpit (emails de développement) | http://localhost:8025 |
 
 Tous les ports sont liés à `127.0.0.1`.
+
+### Parcours de démonstration
+
+```bash
+pnpm install && pnpm build       # l'attribution des rôles utilise l'API compilée
+pnpm demo                        # « Python Fundamentals » : 3 cours, quiz, projets, flashcards
+```
+
+Réservé à un environnement local. Les mots de passe des quatre comptes de démonstration sont tirés au hasard et écrits
+dans `.env.demo`, ignoré par Git.
+
+### Supervision et sauvegarde (facultatif)
+
+```bash
+docker compose --profile monitoring up -d           # Prometheus :9090, Grafana :3001, Jaeger :16686
+docker compose --profile ops run --rm backup        # sauvegarde chiffrée
+```
 
 ## Assistant IA (facultatif)
 
@@ -45,6 +62,7 @@ docker compose up -d postgres redis mailpit
 pnpm --filter @itcamp/database build   # génère le client Prisma
 pnpm db:migrate                        # applique les migrations
 pnpm db:seed                           # rôles, permissions, feature flags
+pnpm db:app-role                       # compte SQL restreint de l'application
 pnpm --filter @itcamp/api dev          # compilation continue de l'API (terminal 1)
 pnpm --filter @itcamp/api start:dev    # exécution de l'API avec rechargement (terminal 2)
 pnpm --filter @itcamp/web dev          # Next.js (terminal 3)
@@ -58,6 +76,7 @@ pnpm lint
 pnpm typecheck
 pnpm test                              # tests unitaires (API + web)
 pnpm --filter @itcamp/api test:e2e     # tests e2e API sur PostgreSQL et Redis réels
+pnpm --filter @itcamp/web test:e2e     # parcours navigateur, accessibilité, vitesse des pages
 pnpm build
 ```
 
@@ -69,11 +88,21 @@ apps/ai-service Service IA FastAPI (interne)
 apps/web        Next.js 16 (App Router), i18n FR/EN/AR
 database        Schéma Prisma 7, migrations, seeds
 packages/config TypeScript, ESLint et Prettier partagés
-infrastructure  Dockerfiles
-docs            ADR et documentation
+infrastructure  Dockerfiles, nginx, supervision, sauvegardes
+tests           Charge (k6) et sécurité (ZAP)
+docs            ADR, guides, exploitation, rapports
 ```
 
-## Documentation de conception
+## Documentation
+
+| Pour | Document |
+|---|---|
+| Utiliser | guides [apprenant](docs/guides/APPRENANT.md), [formateur](docs/guides/FORMATEUR.md), [administrateur](docs/guides/ADMINISTRATEUR.md) |
+| Intégrer | [API](docs/api/README.md) |
+| Exploiter | [mise en production](docs/operations/PRODUCTION.md), [sauvegarde et restauration](docs/operations/BACKUP.md), [pannes](docs/operations/RUNBOOK.md), [incidents](docs/operations/INCIDENTS.md) |
+| Évaluer | rapports [tests](docs/reports/TESTS.md), [sécurité](docs/reports/SECURITY.md), [performance](docs/reports/PERFORMANCE.md), [accessibilité](docs/reports/ACCESSIBILITY.md) ; [limitations](docs/LIMITATIONS.md) |
+
+### Conception
 
 [PROJECT_SPEC](PROJECT_SPEC.md) · [ARCHITECTURE](ARCHITECTURE.md) · [REQUIREMENTS](REQUIREMENTS.md) ·
 [SECURITY_REQUIREMENTS](SECURITY_REQUIREMENTS.md) · [THREAT_MODEL](THREAT_MODEL.md) ·

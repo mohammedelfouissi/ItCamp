@@ -15,7 +15,7 @@ case "$TARGET" in *[!a-z0-9_]*) echo 'Nom de base invalide' >&2; exit 1 ;; esac
 [ "$BUCKET" != "$S3_BUCKET_MEDIA" ] || { echo 'Refus : bucket en service' >&2; exit 1; }
 
 if [ "$FILE" = latest ]; then
-  FILE="$(ls -1 /backups/itcamp-*.tar.enc | sort -r | head -n 1)"
+  FILE="$(find /backups -maxdepth 1 -name 'itcamp-*.tar.enc' | sort -r | head -n 1)"
 else
   FILE="/backups/$(basename "$FILE")"
 fi

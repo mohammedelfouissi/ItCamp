@@ -120,7 +120,7 @@ export function RoadmapEditor({
           addEdge(from, to);
         }}
       >
-        <div>
+        <div className="min-w-0">
           <label htmlFor={fromId} className="block text-sm">
             {t('edgeFrom')}
           </label>
@@ -128,7 +128,7 @@ export function RoadmapEditor({
             id={fromId}
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            className="mt-1 min-h-10 rounded-md border border-border bg-bg px-2 text-sm"
+            className="mt-1 min-h-10 max-w-full rounded-md border border-border bg-bg px-2 text-sm"
           >
             <option value="">—</option>
             {roadmap.nodes.map((n) => (
@@ -138,7 +138,7 @@ export function RoadmapEditor({
             ))}
           </select>
         </div>
-        <div>
+        <div className="min-w-0">
           <label htmlFor={toId} className="block text-sm">
             {t('edgeTo')}
           </label>
@@ -146,7 +146,7 @@ export function RoadmapEditor({
             id={toId}
             value={to}
             onChange={(e) => setTo(e.target.value)}
-            className="mt-1 min-h-10 rounded-md border border-border bg-bg px-2 text-sm"
+            className="mt-1 min-h-10 max-w-full rounded-md border border-border bg-bg px-2 text-sm"
           >
             <option value="">—</option>
             {roadmap.nodes.map((n) => (

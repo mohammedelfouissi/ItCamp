@@ -282,7 +282,7 @@ export function CatalogAdmin({
                     onChange={(e) =>
                       e.target.value && setCourses([...path.courseIds, e.target.value])
                     }
-                    className="mt-1 block rounded-md border border-border bg-bg px-3 py-2 text-sm"
+                    className="mt-1 block max-w-full rounded-md border border-border bg-bg px-3 py-2 text-sm"
                   >
                     <option value="">—</option>
                     {courses

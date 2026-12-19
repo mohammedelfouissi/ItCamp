@@ -27,6 +27,9 @@ export interface LiveCourse {
   enrollment: { id: string; status: EnrollmentStatus } | null;
 }
 
+/** Écart d'horloge toléré entre l'API et PostgreSQL. */
+const CLOCK_MARGIN_MS = 10_000;
+
 /** Inscription qui ouvre l'accès (une inscription abandonnée ne donne plus accès aux cours fermés). */
 export function isActiveEnrollment(e: LiveCourse['enrollment']): boolean {
   return e !== null && e.status !== 'WITHDRAWN';
@@ -46,11 +49,15 @@ export class CatalogService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  private liveWhere(now: Date, visibilities: CourseVisibility[]): Prisma.CourseWhereInput {
+  /**
+   * Premier tri des cours en ligne. `livePublications` tranche ensuite avec l'heure de PostgreSQL : la marge évite
+   * qu'une horloge d'API un peu en retard cache un cours qui vient d'être publié.
+   */
+  private liveWhere(visibilities: CourseVisibility[]): Prisma.CourseWhereInput {
     return {
       withdrawnAt: null,
       visibility: { in: visibilities },
-      publications: { some: { liveFrom: { lte: now } } },
+      publications: { some: { liveFrom: { lte: new Date(Date.now() + CLOCK_MARGIN_MS) } } },
     };
   }
 
@@ -58,10 +65,7 @@ export class CatalogService {
    * Publication en ligne de chaque cours demandé, sans contrôle de visibilité (usage interne). Une seule requête
    * pour toute la liste, plus une pour les instantanés absents du cache.
    */
-  async livePublications(
-    courseIds: string[],
-    now = new Date(),
-  ): Promise<Map<string, LivePublication>> {
+  async livePublications(courseIds: string[]): Promise<Map<string, LivePublication>> {
     const result = new Map<string, LivePublication>();
     if (courseIds.length === 0) return result;
     const db = this.prisma.client;
@@ -70,7 +74,7 @@ export class CatalogService {
     >`
       SELECT DISTINCT ON (course_id) id, course_id AS "courseId", number, live_from AS "liveFrom"
       FROM course_publications
-      WHERE course_id = ANY(${courseIds}::uuid[]) AND live_from <= ${now}
+      WHERE course_id = ANY(${courseIds}::uuid[]) AND live_from <= now()
       ORDER BY course_id, number DESC`;
     const found = new Map<string, CourseSnapshot>();
     for (const { id } of rows) {
@@ -97,18 +101,17 @@ export class CatalogService {
 
   /** Publication en ligne d'un cours, sans contrôle de visibilité (usage interne). */
   liveSnapshotById(courseId: string): Promise<LivePublication | null> {
-    return this.latestSnapshot(courseId, new Date());
+    return this.latestSnapshot(courseId);
   }
 
-  private async latestSnapshot(courseId: string, now: Date): Promise<LivePublication | null> {
-    return (await this.livePublications([courseId], now)).get(courseId) ?? null;
+  private async latestSnapshot(courseId: string): Promise<LivePublication | null> {
+    return (await this.livePublications([courseId])).get(courseId) ?? null;
   }
 
   async list(query: CatalogQueryDto) {
-    const now = new Date();
     const take = query.limit ?? 24;
     const where: Prisma.CourseWhereInput = {
-      ...this.liveWhere(now, ['PUBLIC', 'RESTRICTED']),
+      ...this.liveWhere(['PUBLIC', 'RESTRICTED']),
       ...(query.q ? { title: { contains: query.q, mode: 'insensitive' } } : {}),
       ...(query.level ? { level: query.level } : {}),
       ...(query.language ? { language: query.language } : {}),
@@ -126,10 +129,7 @@ export class CatalogService {
         select: { id: true, visibility: true },
       }),
     ]);
-    const publications = await this.livePublications(
-      rows.map((r) => r.id),
-      now,
-    );
+    const publications = await this.livePublications(rows.map((r) => r.id));
     const items = [];
     for (const row of rows) {
       const live = publications.get(row.id);
@@ -158,14 +158,10 @@ export class CatalogService {
    * Résout un cours en ligne pour un visiteur (anonyme si `viewer` est null). Un cours PRIVATE n'existe que pour
    * ses inscrits : 404 pour les autres, sans révéler son existence.
    */
-  async resolveLive(
-    slug: string,
-    viewer: AuthContext | null,
-    now = new Date(),
-  ): Promise<LiveCourse> {
+  async resolveLive(slug: string, viewer: AuthContext | null): Promise<LiveCourse> {
     // Le slug d'un cours est figé dès sa première publication (AuthoringService.update) : URL stables.
     const course = await this.prisma.client.course.findFirst({
-      where: { slug, ...this.liveWhere(now, ['PUBLIC', 'UNLISTED', 'RESTRICTED', 'PRIVATE']) },
+      where: { slug, ...this.liveWhere(['PUBLIC', 'UNLISTED', 'RESTRICTED', 'PRIVATE']) },
       select: {
         id: true,
         visibility: true,
@@ -177,7 +173,7 @@ export class CatalogService {
     if (!course) throw notFound();
     const enrollment = course.enrollments?.[0] ?? null;
     if (course.visibility === 'PRIVATE' && !isActiveEnrollment(enrollment)) throw notFound();
-    const live = await this.latestSnapshot(course.id, now);
+    const live = await this.latestSnapshot(course.id);
     if (!live) throw notFound();
     return {
       courseId: course.id,
@@ -274,7 +270,6 @@ export class CatalogService {
   }
 
   async paths() {
-    const now = new Date();
     const paths = await this.prisma.client.learningPath.findMany({
       where: { isPublished: true },
       orderBy: { title: 'asc' },
@@ -284,7 +279,7 @@ export class CatalogService {
         description: true,
         domain: { select: { slug: true, name: true } },
         courses: {
-          where: { course: this.liveWhere(now, ['PUBLIC', 'UNLISTED', 'RESTRICTED']) },
+          where: { course: this.liveWhere(['PUBLIC', 'UNLISTED', 'RESTRICTED']) },
           select: { courseId: true },
         },
       },
@@ -305,7 +300,6 @@ export class CatalogService {
    * topologique pour la vue linéaire accessible, et progression du visiteur connecté.
    */
   async path(slug: string, viewer: AuthContext | null) {
-    const now = new Date();
     const path = await this.prisma.client.learningPath.findFirst({
       where: { slug, isPublished: true },
       select: {
@@ -318,16 +312,16 @@ export class CatalogService {
             course: viewer
               ? {
                   OR: [
-                    this.liveWhere(now, ['PUBLIC', 'UNLISTED', 'RESTRICTED']),
+                    this.liveWhere(['PUBLIC', 'UNLISTED', 'RESTRICTED']),
                     {
-                      ...this.liveWhere(now, ['PRIVATE']),
+                      ...this.liveWhere(['PRIVATE']),
                       enrollments: {
                         some: { userId: viewer.userId, status: { not: 'WITHDRAWN' } },
                       },
                     },
                   ],
                 }
-              : this.liveWhere(now, ['PUBLIC', 'UNLISTED', 'RESTRICTED']),
+              : this.liveWhere(['PUBLIC', 'UNLISTED', 'RESTRICTED']),
           },
           orderBy: { position: 'asc' },
           select: { courseId: true, x: true, y: true },
@@ -350,10 +344,7 @@ export class CatalogService {
           },
         })
       : [];
-    const publications = await this.livePublications(
-      path.courses.map((c) => c.courseId),
-      now,
-    );
+    const publications = await this.livePublications(path.courses.map((c) => c.courseId));
     const byId = new Map<string, { slug: string } & Record<string, unknown>>();
     for (const { courseId, x, y } of path.courses) {
       const live = publications.get(courseId);

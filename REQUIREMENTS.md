@@ -100,7 +100,7 @@ Priorité MoSCoW : **M** (Must), **S** (Should), **C** (Could). La phase indique
 
 | ID | Exigence | Mesure |
 |----|----------|--------|
-| NFR-1 | LCP ≤ 2,5 s p75 ; INP ≤ 200 ms p75 ; CLS ≤ 0,1 p75 | Lighthouse CI + RUM (Phase 8) |
+| NFR-1 | LCP ≤ 2,5 s p75 ; INP ≤ 200 ms p75 ; CLS ≤ 0,1 p75 | Chrome simulé et Lighthouse en CI ; utilisateurs réels après la mise en ligne |
 | NFR-2 | API lecture simple p95 ≤ 200 ms ; écriture simple p95 ≤ 500 ms | k6, matériel documenté |
 | NFR-3 | Taux d'erreurs 5xx < 0,5 % sous charge nominale | k6 100/500/1000 VU |
 | NFR-4 | Recherche textuelle simple p95 ≤ 500 ms | k6 |

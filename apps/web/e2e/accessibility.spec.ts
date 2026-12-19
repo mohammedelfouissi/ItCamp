@@ -91,14 +91,19 @@ test('toutes les pages : axe, thèmes, arabe, 320 à 1920 px', async ({ page }) 
   expect(problems).toEqual([]);
 });
 
-test('clavier : lien d’évitement, puis champs de connexion dans l’ordre', async ({ page }) => {
+test('clavier : lien d’évitement, puis champs de connexion dans l’ordre', async ({
+  page,
+  browserName,
+}) => {
+  // Safari n'atteint les liens qu'avec Option+Tab, sauf réglage contraire du système.
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.goto('/fr/login');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(tab);
   await expect(page.getByRole('link', { name: /contenu/i })).toBeFocused();
   await page.keyboard.press('Enter');
   const order: string[] = [];
   for (let i = 0; i < 12 && !order.includes('password'); i++) {
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tab);
     order.push(
       await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type ?? ''),
     );

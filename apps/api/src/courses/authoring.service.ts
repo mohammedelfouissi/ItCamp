@@ -692,7 +692,12 @@ export class AuthoringService {
         );
       }
 
-      const now = new Date();
+      // Heure de PostgreSQL, seule référence des lectures (`live_from <= now()`) : avec celle de l'API, un cours
+      // resterait invisible après sa publication le temps de l'écart entre les deux horloges.
+      const [clock] = await tx.$queryRaw<
+        { now: Date }[]
+      >`SELECT date_trunc('milliseconds', now()) AS now`;
+      const now = clock?.now ?? new Date();
       let publishAt: Date | null = null;
       let publicationNumber: number | null = null;
       if (dto.to === 'SCHEDULED') {

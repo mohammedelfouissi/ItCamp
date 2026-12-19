@@ -5,8 +5,37 @@ réellement observés ; rien n'est extrapolé.
 
 ## Phase actuelle
 
-**Phase 7 — Assistant IA : TERMINÉE (2026-12-19)** sur `feat/phase-7-ai` (issue de `feat/phase-6-assessment`).
-L'utilisateur a demandé d'enchaîner avec la Phase 8, la dernière.
+**Phase 8 — Industrialisation : développement terminé (2026-12-19)** sur `feat/phase-8-industrialization` (issue de
+`feat/phase-7-ai`). C'était la dernière phase. **Rien n'est déployé** : la mise en production demande l'accord de
+l'utilisateur et les décisions de [PRODUCTION.md](docs/operations/PRODUCTION.md).
+
+### Phase 8 — livré (ADR-0014)
+- Compte PostgreSQL restreint pour l'application, verrou sur le dernier super administrateur, suspension d'un compte.
+- Métriques, alertes, tableau de bord, traces ; sauvegarde chiffrée et restauration ; configuration HTTPS de production.
+- Tests de charge, ZAP, accessibilité de toutes les pages, vitesse des pages, couverture ; CI étendue.
+- Parcours de démonstration « Python Fundamentals » (`pnpm demo`) ; guides, rapports, réponse aux incidents, limitations.
+
+### Résultats mesurés Phase 8 (2026-12-19, Windows 10, Node 26.15.0)
+| Contrôle | Résultat |
+|---|---|
+| Format, lint, types, build, `pnpm audit` | réussis ; aucune vulnérabilité connue |
+| `pnpm test` | content 48, API 46, web 43 passés |
+| `pnpm --filter @itcamp/api test:e2e:cov` | 78 passés, 2 ignorés ; 81,65 % des lignes, au moins 81 % sur chaque module critique |
+| `pnpm --filter @itcamp/web test:e2e` (Chrome) | 17 sur 18 ; le dernier passe après correction |
+| Sauvegarde, restauration | 6 s et 9 s ; 3 s sur un serveur neuf ; fichier altéré ou mauvaise phrase refusés |
+| Charge | objectifs tenus à 100 utilisateurs, **pas à 500** ([PERFORMANCE](docs/reports/PERFORMANCE.md)) |
+| Vitesse de 7 pages | LCP 0,86 à 1,07 s, CLS 0, interaction 48 à 64 ms (laboratoire) |
+| ZAP | API connectée : 0 échec, 3 avertissements ; site : 0 échec, 9 avertissements ([SECURITY](docs/reports/SECURITY.md)) |
+| HTTPS de production, base neuve, en local | inscription, vérification, connexion, cookies `__Host-`, MFA exigée pour un administrateur |
+| Semgrep, Gitleaks | SEMGREP_RESULT |
+| CI GitHub | CI_RESULT |
+
+### Reste ouvert (Phase 8)
+- Objectif de 500 utilisateurs simultanés, à mesurer sur l'hébergement choisi.
+- P8-09 à P8-13 du [BACKLOG](BACKLOG.md) : lecteur d'écran, RPO d'une heure, destinataire des alertes, suppression de
+  compte par l'utilisateur, rotation de la clé MFA.
+
+### Phase 7 — assistant IA : terminée (2026-12-19) sur `feat/phase-7-ai`
 
 ### Phase 7 — livré (ADR-0013)
 - Assistant limité aux cours accessibles, avec sources cliquables ; cinq modes, trois niveaux, FR/EN/AR.
@@ -247,7 +276,7 @@ Aucune.
 
 ## Fonctionnalités restantes
 
-P2-12 (rôles SQL séparés), SC-01 (pnpm ≥ 10), puis Phases 3 à 8 (voir [BACKLOG.md](BACKLOG.md)).
+P8-09 à P8-13 et SC-01 (pnpm ≥ 10) du [BACKLOG](BACKLOG.md) ; fonctions absentes : [LIMITATIONS](docs/LIMITATIONS.md).
 
 ## Décisions techniques (résumé)
 
@@ -373,6 +402,10 @@ Gitleaks (exécuté localement en mode dossier) : 16 détections, **toutes dans 
    ([docs/security/semgrep-exclusions.md](docs/security/semgrep-exclusions.md)) : règles « good » d'en-têtes
    présents, réglages exigeant pnpm ≥ 10 (SC-01), 2 valeurs de test fictives.
    Relance locale (image `semgrep/semgrep`, mêmes arguments que la CI) : **0 constat**.
+9. Phase 8 : cours publié introuvable un instant (horloges de l'API et de PostgreSQL différentes) : corrigé, testé à ±5 s.
+10. Phase 8 : mot de passe dans l'adresse si un formulaire partait avant JavaScript : corrigé, testé.
+11. Phase 8 : inscription en erreur 500 sur une base neuve (rôles absents) : la migration ajoute les données de référence.
+12. Windows refuse de lancer les navigateurs de test téléchargés : Firefox et WebKit sont testés par la CI seulement.
 
 ## Risques résiduels
 
@@ -380,13 +413,15 @@ Gitleaks (exécuté localement en mode dossier) : 16 détections, **toutes dans 
 |--------|--------|------------|
 | `style-src 'unsafe-inline'` dans la CSP web | Faible | requis par React/next-font ; scripts strictement à nonce |
 | Limite par IP contournable si l'API est exposée hors du proxy web (`TRUST_PROXY`) | Faible | n'exposer l'API qu'au proxy ; la limite par compte reste effective |
-| Un seul compte PostgreSQL (pas de séparation migrator/app) | Moyen | P2-12 ; le trigger protège déjà `audit_logs` |
-| Vérification « dernier super_admin » hors transaction verrouillée (course théorique entre deux retraits simultanés) | Faible | à verrouiller avec P2-12 |
-| Emails envoyés de façon synchrone (latence SMTP visible) | Faible | file BullMQ prévue avec le worker (Phase 3) |
+| Emails envoyés pendant la requête (latence SMTP visible) | Faible | à passer dans la file du worker si le fournisseur est lent |
+| Sauvegardes sur la même machine, sans archivage continu | Élevé en production | P8-10, avant toute mise en production |
+| Cours et questions envoyés à Google avec Gemini | Moyen | assistant désactivable ; avertissement dans l'interface |
+| `MFA_ENCRYPTION_KEY` non remplaçable sans reconfigurer la MFA | Moyen | P8-13 |
 | Versions récentes (Next 16, NestJS 12, Prisma 7, ESLint 10) | Faible à moyen | Dependabot + tests |
 | Pas de licence choisie | — | décision du porteur du projet |
 
 ## Prochaine action
 
-En pause après la Phase 6. À la reprise : ouvrir la PR de `feat/phase-6-assessment` vers `main` (elle inclut les
-Phases 4 et 5) et observer la CI GitHub, traiter les PR Dependabot en échec, puis Phase 7 (assistant IA).
+En pause, développement terminé. À faire par l'utilisateur : ouvrir et fusionner les PR dans l'ordre (Phase 6, qui contient
+les Phases 4 et 5, puis 7, puis 8), puis prendre les décisions de [PRODUCTION.md](docs/operations/PRODUCTION.md) avant toute
+mise en ligne.

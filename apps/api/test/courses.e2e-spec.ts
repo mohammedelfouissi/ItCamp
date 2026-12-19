@@ -3,7 +3,7 @@
  * Mailpit réels. Couvre les contrôles d'accès horizontaux (IDOR) et verticaux, la validation des blocs,
  * la détection de conflits et l'isolement entre copie de travail et version publiée.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { generate } from 'otplib';
 import { PrismaService } from '../src/database/prisma.service';
@@ -272,6 +272,38 @@ describe('Catalogue et contenus (e2e, Phase 3)', () => {
     expect((await transition(admin, 'ARCHIVED')).status).toBe(201);
     expect((await new Client(app).get(`/api/v1/catalog/courses/${slug}`)).status).toBe(404);
   });
+
+  it.each([
+    ['en avance', 5_000],
+    ['en retard', -5_000],
+  ])(
+    'horloge de l’API %s sur celle de la base : un cours publié est visible aussitôt',
+    async (_, gap) => {
+      const name = `horloge-${gap < 0 ? 'retard' : 'avance'}-${RUN}`;
+      const created = await owner.post('/api/v1/authoring/courses', { title: name, slug: name });
+      const id = String(created.body.id);
+      await owner.patch(`/api/v1/authoring/courses/${id}`, {
+        visibility: 'PUBLIC',
+        expectedVersion: 1,
+      });
+      const mod = await owner.post(`/api/v1/authoring/courses/${id}/modules`, { title: 'M' });
+      await owner.post(`/api/v1/authoring/modules/${String(mod.body.id)}/lessons`, { title: 'L' });
+      const go = (c: Client, to: string) =>
+        c.post(`/api/v1/authoring/courses/${id}/transitions`, { to });
+      expect((await go(owner, 'IN_REVIEW')).status).toBe(201);
+      expect((await go(editor, 'APPROVED')).status).toBe(201);
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + gap });
+      try {
+        expect((await go(admin, 'PUBLISHED')).status).toBe(201);
+        const visitor = new Client(app);
+        expect((await visitor.get(`/api/v1/catalog/courses/${name}`)).status).toBe(200);
+        const found = await visitor.get(`/api/v1/search?q=${name}`);
+        expect(JSON.stringify(found.body.items)).toContain(name);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('taxonomie administrable : réservée à category:manage, slugs uniques, auditée', async () => {
     const category = { name: `Programmation ${RUN}`, slug: `programmation-${RUN}` };

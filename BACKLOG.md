@@ -37,7 +37,7 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 | P2-09 | Audit chaîné + consultation admin | 5 | DONE |
 | P2-10 | Tests de sécurité : IDOR, élévation, énumération, fixation | 5 | DONE |
 | P2-11 | UI : pages connexion, inscription, reset, sessions, MFA ; i18n FR/EN/AR | 8 | DONE |
-| P2-12 | Séparation des rôles SQL migrator / app | 3 | TODO (reporté : documenté comme risque résiduel) |
+| P2-12 | Séparation des rôles SQL migrator / app | 3 | DONE (Phase 8, ADR-0014) |
 
 ## Phase 3 — Catalogue et contenus
 
@@ -121,6 +121,24 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 | P7-10 | Jeu d'évaluation du RAG avec de vrais cours, recalibrage de `AI_MAX_DISTANCE` | 5 | TODO |
 | P7-11 | Exclure un cours de l'indexation par un fournisseur externe | 3 | TODO |
 
+## Phase 8 — Industrialisation
+
+| ID | Élément | Pts | Statut |
+|----|---------|-----|--------|
+| P8-01 | Compte SQL restreint (P2-12), verrou sur le dernier super administrateur, suspension d'un compte | 5 | DONE |
+| P8-02 | Métriques, alertes, tableau de bord, traces sans données personnelles | 8 | DONE |
+| P8-03 | Sauvegarde chiffrée, restauration vérifiée sur un serveur neuf | 8 | DONE |
+| P8-04 | Test de charge k6 et optimisations ; deux instances d'API | 8 | DONE (objectifs tenus à 100 utilisateurs, pas à 500) |
+| P8-05 | Analyse ZAP et corrections | 5 | DONE |
+| P8-06 | Accessibilité automatique de toutes les pages, vitesse des pages | 5 | DONE |
+| P8-07 | Configuration HTTPS de production, essayée en local | 5 | DONE |
+| P8-08 | Guides, rapports, réponse aux incidents, limitations | 5 | DONE |
+| P8-09 | Revue avec lecteur d'écran par une personne | 3 | TODO |
+| P8-10 | Archivage WAL pour un RPO d'une heure, copie hors site | 5 | TODO (dépend de l'hébergement) |
+| P8-11 | Destinataire des alertes, mesure des utilisateurs réels | 3 | TODO (dépend de l'hébergement) |
+| P8-12 | Suppression de compte et export complet par l'utilisateur | 5 | TODO |
+| P8-13 | Rotation progressive de `MFA_ENCRYPTION_KEY` | 3 | TODO |
+
 ## Chaîne logicielle (transverse)
 
 | ID | Élément | Pts | Statut |
@@ -137,4 +155,4 @@ Estimation en points relatifs (1, 2, 3, 5, 8, 13).
 | E-ASSESS | 6 | Quiz (11 types), projets, soumissions, FSRS, certificats |
 | E-AI | 7 | FastAPI, RAG pgvector, Gemini/Ollama, quotas, tests d'injection |
 | E-OPS | 8 | Prometheus/Grafana/OTel, k6, ZAP, Trivy, SBOM, sauvegardes/restauration, docs finales |
-| E-DEMO | 3–6 | Parcours original « Python Fundamentals » complet |
+| E-DEMO | 3–6 | Parcours original « Python Fundamentals » complet : DONE (Phase 8, `pnpm demo`) |

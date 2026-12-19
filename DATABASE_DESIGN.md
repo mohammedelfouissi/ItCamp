@@ -229,4 +229,5 @@ validée par un schéma strict (`@itcamp/content`) ; la vue envoyée à l'appren
 - Comptes : `itcamp_migrator` (propriétaire du schéma, migrations) et `itcamp_app` (DML, sans `UPDATE/DELETE` sur `audit_logs`). Script : `infrastructure/docker/postgres/init/01-roles.sql` (Phase 2 pour la séparation effective en runtime).
 - PostgreSQL non publié hors réseau Docker (port lié à `127.0.0.1` en dev uniquement).
 - `statement_timeout` applicatif (5 s) et pool limité (`connection_limit`).
-- Sauvegardes : `pg_dump` chiffré (dev) ; WAL archiving / PITR pour atteindre RPO 1 h en production (Phase 8).
+- Comptes : propriétaire pour les migrations, `itcamp_app` pour l'application, sans droit sur le schéma (ADR-0014).
+- Sauvegardes : `pg_dump` chiffré, restauration vérifiée ([BACKUP](docs/operations/BACKUP.md)). L'archivage WAL, nécessaire au RPO de 1 h, dépend de l'hébergement et n'est pas en place.

@@ -4,6 +4,7 @@ dist/
 .next/
 out/
 coverage/
+coverage-e2e/
 .turbo/
 *.tsbuildinfo
 database/generated/

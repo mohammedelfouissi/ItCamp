@@ -32,7 +32,7 @@ openssl dgst -sha256 -mac HMAC -macopt "key:$BACKUP_PASSPHRASE" "$WORK/$NAME" | 
 mv "$WORK/$NAME.hmac" "$WORK/$NAME" "$DEST/"
 
 # Rotation : garde les BACKUP_KEEP plus récentes.
-ls -1 "$DEST"/itcamp-*.tar.enc | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do
+find "$DEST" -maxdepth 1 -name 'itcamp-*.tar.enc' | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do
   rm -f "$old" "$old.hmac"
 done
 echo "Sauvegarde terminée : $NAME ($(du -h "$DEST/$NAME" | cut -f1))"

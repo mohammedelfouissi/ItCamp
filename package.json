@@ -20,6 +20,7 @@
     "db:migrate": "pnpm --filter @itcamp/database migrate:deploy",
     "db:migrate:dev": "pnpm --filter @itcamp/database migrate:dev",
     "db:app-role": "pnpm --filter @itcamp/database app-role",
+    "demo": "node scripts/demo/load.mjs",
     "db:seed": "pnpm --filter @itcamp/database seed"
   },
   "devDependencies": {

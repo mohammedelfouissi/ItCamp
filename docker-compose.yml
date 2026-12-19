@@ -61,7 +61,7 @@ services:
     deploy:
       resources: { limits: { cpus: '0.25', memory: 128m } }
 
-  # Applique les migrations Prisma, met à jour le compte de l'application puis s'arrête (ADR-0003, ADR-0014).
+  # Applique les migrations Prisma et les rôles de référence, met à jour le compte de l'application puis s'arrête (ADR-0003, ADR-0014).
   migrate:
     build:
       context: .
