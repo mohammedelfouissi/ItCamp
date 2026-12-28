@@ -1,5 +1,5 @@
 # Outils de sauvegarde et de restauration (docs/operations/BACKUP.md) : client PostgreSQL 17, OpenSSL, client S3.
-FROM postgres:17-alpine
+FROM postgres:19-alpine
 # gosu : changement d'utilisateur de l'image PostgreSQL, inutile ici et porteur de failles de sa version de Go.
 RUN apk add --no-cache aws-cli openssl && rm /usr/local/bin/gosu
 COPY infrastructure/backups/ /ops/
